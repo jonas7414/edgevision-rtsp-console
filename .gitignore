@@ -20,3 +20,8 @@ htmlcov/
 .DS_Store
 .vscode/
 .idea/
+events.db
+*.db
+static/snapshots/*.jpg
+*.pyc
+static/snapshots/*.svg

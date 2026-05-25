@@ -1,11 +1,32 @@
 {
+  "active_model": "yolox",
+  "models": {
+    "yolox": {
+      "display_name": "YOLOX Quantized",
+      "model_path": "/etc/models/yolox_quantized.tflite",
+      "label_path": "/etc/labels/yolox.json",
+      "detection_module": "yolov8",
+      "confidence_threshold": 75.0,
+      "description": "Default Qualcomm sample object detection model"
+    },
+    "custom_person_detector": {
+      "display_name": "Custom Person Detector",
+      "model_path": "/home/ubuntu/models/person_detector.tflite",
+      "label_path": "/home/ubuntu/models/person_labels.json",
+      "detection_module": "yolov8",
+      "confidence_threshold": 60.0,
+      "description": "Custom trained person detection model"
+    }
+  },
   "rtsp_url": "rtsp://192.168.7.161/ch01/1",
-  "model_path": "/etc/models/yolox_quantized.tflite",
-  "label_path": "/etc/labels/yolox.json",
-  "detection_module": "yolov8",
-  "confidence_threshold": 75.0,
   "enable_wayland_display": true,
   "enable_flask_stream": true,
+  "enable_event_db": true,
+  "db_path": "events.db",
+  "enable_snapshot": true,
+  "snapshot_dir": "static/snapshots",
+  "event_cooldown_seconds": 2.0,
+  "max_events_per_metadata": 20,
   "flask_host": "0.0.0.0",
   "flask_port": 5000
 }

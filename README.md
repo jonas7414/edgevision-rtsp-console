@@ -15,8 +15,10 @@ The current implementation includes:
 - Bounding box overlay with `qtivoverlay`
 - Optional HDMI/Wayland output with `waylandsink`
 - Browser live view from `jpegenc ! appsink`
+- Detection metadata parsing with `qtimlmetaparser module=json`
+- Metadata debug state exposed through `/status`
 
-SQLite storage, metadata parsing, and snapshots are intentionally not implemented yet.
+SQLite storage, event tables, and snapshots are intentionally not implemented yet.
 
 ## System Architecture
 
@@ -28,8 +30,10 @@ SQLite storage, metadata parsing, and snapshots are intentionally not implemente
 - `loop`
 - worker `thread`
 - bus message callback
-- appsink `new-sample` callback
+- video appsink `new-sample` callback
+- metadata appsink `new-sample` callback
 - shared `latest_jpeg` buffer
+- latest raw/JSON metadata state
 - `threading.Lock` protection for JPEG frame access
 
 ## GStreamer Pipeline Concept
@@ -52,6 +56,8 @@ The display and metadata merge path is:
 tee
   -> queue_0
   -> qtimetamux
+  -> metadata_tee
+  -> queue_overlay
   -> qtivoverlay
   -> display_tee
 ```
@@ -71,6 +77,15 @@ tee
   -> qtimetamux
 ```
 
+The metadata parser branch starts after `qtimetamux` and before `qtivoverlay`:
+
+```text
+metadata_tee
+  -> queue_metadata
+  -> qtimlmetaparser module=json
+  -> metadata_appsink
+```
+
 The `display_tee` output branches are:
 
 ```text
@@ -87,7 +102,7 @@ display_tee
   -> appsink
 ```
 
-`appsink` receives JPEG bytes after `qtivoverlay`, so the Flask stream shows the detection boxes already drawn on the frame.
+The video `appsink` receives JPEG bytes after `qtivoverlay`, so the Flask stream shows the detection boxes already drawn on the frame. The metadata `appsink` receives JSON text from `qtimlmetaparser` and stores the latest raw payload and parsed JSON in worker state.
 
 ## Installation
 
@@ -152,14 +167,28 @@ Example response:
   "frame_count": 123,
   "latest_frame_size": 45678,
   "last_frame_time": "2026-05-25T12:34:56.789012+00:00",
-  "last_error_message": null
+  "last_error_message": null,
+  "metadata_count": 10,
+  "last_metadata_time": "2026-05-25T12:34:56.789012+00:00",
+  "latest_metadata_raw": "{...}",
+  "latest_metadata_json": {},
+  "last_detection_summary": "1 detections: person 0.91",
+  "metadata_parse_error": null
 }
 ```
 
-`frame_count`, `latest_frame_size`, and `last_frame_time` are updated by the `appsink` `new-sample` callback after each JPEG frame. The worker logs one line every 100 JPEG frames:
+`latest_metadata_raw` is truncated to 2000 characters in `/status` to keep polling lightweight. The raw payload may include a trailing NUL from `qtimlmetaparser`; parsing strips trailing NUL and whitespace before `json.loads()`. `latest_metadata_json` is converted to JSON-safe values before Flask serializes it.
+
+`frame_count`, `latest_frame_size`, and `last_frame_time` are updated by the video `appsink` `new-sample` callback after each JPEG frame. The worker logs one line every 100 JPEG frames:
 
 ```text
 Got JPEG frame count=100 size=45678
+```
+
+`metadata_count`, `last_metadata_time`, `latest_metadata_raw`, `latest_metadata_json`, `last_detection_summary`, and `metadata_parse_error` are updated by the metadata `appsink` callback. The worker logs one line every 100 metadata buffers:
+
+```text
+Got metadata count=100 size=1234
 ```
 
 ## MJPEG Stream
@@ -225,6 +254,7 @@ gst-inspect-1.0 qtimlvconverter
 gst-inspect-1.0 qtimltflite
 gst-inspect-1.0 qtimlpostprocess
 gst-inspect-1.0 qtimetamux
+gst-inspect-1.0 qtimlmetaparser
 gst-inspect-1.0 qtivoverlay
 gst-inspect-1.0 appsink
 gst-inspect-1.0 jpegenc
@@ -240,6 +270,12 @@ Increase logging for a specific element if needed:
 
 ```bash
 GST_DEBUG=qtimltflite:4,qtimlpostprocess:4,qtimetamux:4,qtivoverlay:4 python3 app.py
+```
+
+Version 2 metadata debug logging:
+
+```bash
+GST_DEBUG=*:2,qtimlpostprocess:4,qtimetamux:4,qtimlmetaparser:4,qtivoverlay:4 python3 app.py
 ```
 
 ## Common Troubleshooting
@@ -263,8 +299,183 @@ use_reloader=False
 
 If `/video_feed` connects but never shows frames, confirm `enable_flask_stream` is `true` and that `jpegenc ! appsink` is linked after `qtivoverlay`. Also check `/status`: if `frame_count` stays at 0 while `waylandsink` shows video, focus on `videoconvert` / `jpegenc` caps negotiation in the Flask branch.
 
+If `frame_count` increases but `metadata_count` stays at 0, likely causes include:
+
+- `qtimlpostprocess` is not producing detection results
+- `confidence_threshold` is too high
+- `qtimlmetaparser` is inserted at the wrong metadata location for the target image
+- `qtimlmetaparser module=json` does not support the current metadata format
+- The AI branch is not successfully running inference
+- The model, labels, or `detection_module` setting does not match
+
+Check metadata state directly:
+
+```bash
+curl http://<IQ9075_IP>:5000/status
+```
+
+Look for `metadata_count`, `last_metadata_time`, `latest_metadata_raw`, `latest_metadata_json`, `last_detection_summary`, and `metadata_parse_error`.
+
+## Version 4 Model Profile Switching
+
+Version 4 supports switching a complete model profile from the dashboard. A profile contains:
+
+- `display_name`
+- `model_path`
+- `label_path`
+- `detection_module`
+- `confidence_threshold`
+- `description`
+
+Example configuration:
+
+```json
+{
+  "active_model": "yolox",
+  "models": {
+    "yolox": {
+      "display_name": "YOLOX Quantized",
+      "model_path": "/etc/models/yolox_quantized.tflite",
+      "label_path": "/etc/labels/yolox.json",
+      "detection_module": "yolov8",
+      "confidence_threshold": 75.0,
+      "description": "Default Qualcomm sample object detection model"
+    }
+  }
+}
+```
+
+To add a model, add a new entry under `models` with a unique model id, then choose it from the dashboard Model Profile section.
+
+Model switching intentionally restarts the pipeline instead of hot swapping. The safe flow is:
+
+```text
+stop GStreamer pipeline -> update active_model -> reload config -> start GStreamer pipeline
+```
+
+The switch route validates `model_path`, `label_path`, `detection_module`, and `confidence_threshold` before saving the new active model. If a path does not exist, the dashboard keeps the current model and shows the error in Model Switch Error.
+
+Check the active model through the APIs:
+
+```bash
+curl http://<IQ9075_IP>:5000/status
+curl http://<IQ9075_IP>:5000/api/models
+```
+
+Switch a model with curl:
+
+```bash
+curl -X POST -H 'Content-Type: application/json' \
+  -d '{"model_id":"yolox"}' \
+  http://<IQ9075_IP>:5000/models/switch
+```
+
+Common model switching issues:
+
+- `model_path` does not exist on the target
+- `label_path` does not exist on the target
+- `detection_module` does not match the model output
+- The pipeline fails to reach PLAYING after restart
+- The metadata parser emits JSON, but the event parser does not yet support the new model schema
+
+## Version 3 Detection Events
+
+Version 3 stores parsed detection metadata as SQLite events and can save the current MJPEG frame as a snapshot when an event is inserted.
+
+The event database defaults to:
+
+```text
+events.db
+```
+
+Snapshots default to:
+
+```text
+static/snapshots
+```
+
+The database schema is:
+
+```sql
+CREATE TABLE IF NOT EXISTS detection_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    timestamp TEXT NOT NULL,
+    class_name TEXT,
+    confidence REAL,
+    x INTEGER,
+    y INTEGER,
+    width INTEGER,
+    height INTEGER,
+    snapshot_path TEXT,
+    raw_metadata TEXT,
+    created_at TEXT NOT NULL
+);
+```
+
+The worker parses common metadata shapes before writing events:
+
+```json
+{"objects":[{"label":"person","confidence":0.91,"bbox":{"x":120,"y":80,"width":300,"height":500}}]}
+```
+
+```json
+{"detections":[{"class_name":"person","score":0.91,"box":[120,80,300,500]}]}
+```
+
+```json
+[{"label":"person","confidence":0.91,"x":120,"y":80,"width":300,"height":500}]
+```
+
+The Qualcomm JSON observed on target is also supported:
+
+```json
+{"object_detection":[{"label":"keyboard","confidence":89.58,"rectangle":{"x":0.41,"y":0.61,"width":0.43,"height":0.18}}]}
+```
+
+Normalized rectangle values are converted to pixel coordinates when the latest JPEG dimensions can be read. If dimensions are unavailable, normalized values are converted to integer percentages.
+
+Duplicate event pressure is reduced with `event_cooldown_seconds`: the same class is written at most once per cooldown window. `max_events_per_metadata` caps how many detections one metadata payload can insert.
+
+Check recent events through the API:
+
+```bash
+curl http://<IQ9075_IP>:5000/api/events
+curl http://<IQ9075_IP>:5000/api/events?limit=10
+curl http://<IQ9075_IP>:5000/status
+```
+
+Inspect the SQLite database directly:
+
+```bash
+sqlite3 events.db
+.tables
+SELECT * FROM detection_events ORDER BY id DESC LIMIT 10;
+```
+
+If `metadata_count` increases but `event_count` does not, likely causes include:
+
+- The metadata JSON format is not yet supported by the event parser
+- No `objects`, `detections`, `object_detection`, `results`, or list-shaped detections are present
+- Event cooldown filtered repeated detections
+- `max_events_per_metadata` limited inserts
+- SQLite insert failed
+- Snapshot write path lacks permission
+
+If snapshots do not display:
+
+- Confirm `static/snapshots` exists
+- Confirm file permissions allow Flask to read the JPEG files
+- Confirm `snapshot_path` starts with `static/snapshots/`
+- Open `http://<IQ9075_IP>:5000/<snapshot_path>` directly
+
 ## Not Implemented Yet
 
-- SQLite event storage
-- Detection metadata parser
-- Snapshot capture
+- Model upload
+- Automatic model directory scanning
+- Hot swap without pipeline restart
+- Per-model metadata parser selection
+- More precise Qualcomm metadata schema handling
+- ROI intrusion detection
+- Event filtering UI
+- Settings UI
+- systemd service

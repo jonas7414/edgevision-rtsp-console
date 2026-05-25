@@ -88,6 +88,10 @@
     }
 
     .diagnostics h2,
+    .model-profile h2,
+    .event-summary h2,
+    .events h2,
+    .metadata-debug h2,
     .live-view h2 {
       margin: 0 0 12px;
       font-size: 20px;
@@ -118,11 +122,232 @@
       font-size: 14px;
     }
 
+    .model-profile,
+    .event-summary,
+    .events,
+    .metadata-debug,
     .live-view {
+      margin-bottom: 20px;
       background: #ffffff;
       border: 1px solid #d7dee6;
       border-radius: 8px;
       padding: 14px;
+    }
+
+    .model-form {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: end;
+      gap: 12px;
+      margin-top: 14px;
+    }
+
+    .model-form label {
+      display: grid;
+      gap: 5px;
+      color: #52616f;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    select {
+      min-width: 260px;
+      min-height: 38px;
+      border: 1px solid #9aa7b4;
+      border-radius: 6px;
+      background: #ffffff;
+      color: #17202a;
+      font-size: 15px;
+    }
+
+    .model-note {
+      margin: 10px 0 0;
+      color: #52616f;
+      font-size: 13px;
+    }
+
+    .switch-progress {
+      display: none;
+      margin-top: 12px;
+    }
+
+    .switch-progress.active {
+      display: block;
+    }
+
+    .progress-track {
+      height: 8px;
+      overflow: hidden;
+      background: #d7dee6;
+      border-radius: 999px;
+    }
+
+    .progress-bar {
+      width: 40%;
+      height: 100%;
+      background: #245f92;
+      border-radius: inherit;
+      animation: progress-slide 1.1s linear infinite;
+    }
+
+    .switch-message {
+      margin-top: 6px;
+      color: #52616f;
+      font-size: 13px;
+    }
+
+    @keyframes progress-slide {
+      0% { transform: translateX(-120%); }
+      100% { transform: translateX(260%); }
+    }
+
+    .class-summary {
+      margin: 8px 0 0;
+      padding-left: 18px;
+    }
+
+    .events-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .events-header h2 {
+      margin: 0;
+    }
+
+    .toggle-button {
+      min-width: 0;
+      min-height: 34px;
+      padding: 0 12px;
+      border-color: #52616f;
+      background: #ffffff;
+      color: #17202a;
+      font-size: 14px;
+    }
+
+    .events-body-collapsed {
+      display: none;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+
+    th,
+    td {
+      padding: 8px 10px;
+      border-bottom: 1px solid #d7dee6;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      color: #52616f;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .snapshot-thumb {
+      cursor: zoom-in;
+    }
+
+    .snapshot-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: rgba(17, 24, 32, 0.86);
+    }
+
+    .snapshot-modal.active {
+      display: flex;
+    }
+
+    .snapshot-modal img {
+      width: auto;
+      max-width: min(96vw, 1400px);
+      max-height: 92vh;
+      border: 1px solid #f4f6f8;
+      background: #111820;
+    }
+
+    .live-frame {
+      position: relative;
+      width: 100%;
+      max-width: 960px;
+      background: #111820;
+    }
+
+    .live-frame img {
+      max-width: none;
+    }
+
+    .detection-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .detection-box {
+      position: absolute;
+      border: 3px solid #ff2f92;
+      box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.75), 0 0 12px rgba(255, 47, 146, 0.45);
+    }
+
+    .detection-label {
+      position: absolute;
+      left: -3px;
+      top: -28px;
+      max-width: 220px;
+      padding: 3px 7px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      background: #ff2f92;
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+
+    .snapshot-thumb {
+      width: 160px;
+      max-width: 160px;
+      height: auto;
+      background: #111820;
+      border: 1px solid #c8d0d8;
+    }
+
+    .empty-row {
+      color: #52616f;
+    }
+
+    pre {
+      min-height: 120px;
+      max-height: 320px;
+      margin: 12px 0 0;
+      padding: 12px;
+      overflow: auto;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      background: #111820;
+      color: #f4f6f8;
+      border-radius: 6px;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 13px;
+      line-height: 1.45;
     }
 
     img {
@@ -198,23 +423,471 @@
       </dl>
     </section>
 
+    <section class="model-profile" aria-label="Model profile">
+      <h2>Model Profile</h2>
+      <dl class="status-grid">
+        <div>
+          <dt>Active Model ID</dt>
+          <dd id="active-model-id">{{ active_model }}</dd>
+        </div>
+        <div>
+          <dt>Active Model Name</dt>
+          <dd id="active-model-name">{{ active_profile.display_name }}</dd>
+        </div>
+        <div>
+          <dt>Model Path</dt>
+          <dd id="model-path">{{ active_profile.model_path }}</dd>
+        </div>
+        <div>
+          <dt>Label Path</dt>
+          <dd id="label-path">{{ active_profile.label_path }}</dd>
+        </div>
+        <div>
+          <dt>Detection Module</dt>
+          <dd id="detection-module">{{ active_profile.detection_module }}</dd>
+        </div>
+        <div>
+          <dt>Confidence Threshold</dt>
+          <dd id="confidence-threshold">{{ active_profile.confidence_threshold }}</dd>
+        </div>
+        <div>
+          <dt>Model Switch Error</dt>
+          <dd id="model-switch-error">{{ model_switch_error or "None" }}</dd>
+        </div>
+      </dl>
+      <form id="model-switch-form" class="model-form" action="{{ url_for('switch_model') }}" method="post">
+        <label>
+          Model
+          <select id="model-select" name="model_id">
+            {% for model_id, profile in models.items() %}
+            <option value="{{ model_id }}" {% if model_id == active_model %}selected{% endif %}>{{ profile.display_name }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <button id="model-switch-button" type="submit">Switch Model</button>
+      </form>
+      <div id="model-switch-progress" class="switch-progress" aria-live="polite">
+        <div class="progress-track"><div class="progress-bar"></div></div>
+        <div id="model-switch-message" class="switch-message">Restarting GStreamer pipeline...</div>
+      </div>
+      <p class="model-note">Switching model will restart the GStreamer pipeline.</p>
+    </section>
+
+    <section class="event-summary" aria-label="Detection summary">
+      <h2>Detection Summary</h2>
+      <dl class="status-grid">
+        <div>
+          <dt>Today Event Count</dt>
+          <dd id="event-count-today">{{ event_count_today }}</dd>
+        </div>
+        <div>
+          <dt>Class Summary Today</dt>
+          <dd>
+            <ul id="class-summary-today" class="class-summary">
+              {% for item in class_summary_today %}
+              <li>{{ item.class_name }}: {{ item.count }}</li>
+              {% else %}
+              <li>None</li>
+              {% endfor %}
+            </ul>
+          </dd>
+        </div>
+      </dl>
+    </section>
+
+    <section class="events" aria-label="Recent detection events">
+      <div class="events-header">
+        <h2>Recent Detection Events</h2>
+        <button id="events-toggle" class="toggle-button" type="button" aria-expanded="false" aria-controls="events-content">Show</button>
+      </div>
+      <div id="events-content" class="table-wrap events-body-collapsed">
+        <table>
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Class</th>
+              <th>Confidence</th>
+              <th>BBox</th>
+              <th>Snapshot</th>
+            </tr>
+          </thead>
+          <tbody id="events-body">
+            {% for event in recent_events %}
+            <tr>
+              <td>{{ event.timestamp }}</td>
+              <td>{{ event.class_name or "unknown" }}</td>
+              <td>{% if event.confidence is not none %}{{ "%.2f"|format(event.confidence) }}{% else %}None{% endif %}</td>
+              <td>{% if event.x is not none %}{{ event.x }}, {{ event.y }}, {{ event.width }}, {{ event.height }}{% else %}None{% endif %}</td>
+              <td>{% if event.snapshot_path %}<img class="snapshot-thumb" src="/{{ event.snapshot_path }}" width="160" alt="Snapshot for {{ event.class_name or 'unknown' }}">{% else %}None{% endif %}</td>
+            </tr>
+            {% else %}
+            <tr class="empty-row"><td colspan="5">No detection events yet</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="metadata-debug" aria-label="Detection metadata debug">
+      <h2>Metadata Debug</h2>
+      <dl class="status-grid">
+        <div>
+          <dt>Metadata Count</dt>
+          <dd id="metadata-count">0</dd>
+        </div>
+        <div>
+          <dt>Last Metadata Time</dt>
+          <dd id="last-metadata-time">None</dd>
+        </div>
+        <div>
+          <dt>Metadata Parse Error</dt>
+          <dd id="metadata-parse-error">None</dd>
+        </div>
+        <div>
+          <dt>Last Detection Summary</dt>
+          <dd id="last-detection-summary">None</dd>
+        </div>
+      </dl>
+      <pre id="latest-metadata-raw">None</pre>
+    </section>
+
     <section class="live-view">
       <h2>Live View</h2>
-      <img src="{{ url_for('video_feed') }}" width="960" alt="Live detection stream">
+      <div class="live-frame" id="live-frame">
+        <img id="live-image" src="{{ url_for('video_feed') }}" width="960" alt="Live detection stream">
+        <div id="detection-overlay" class="detection-overlay" aria-hidden="true"></div>
+      </div>
     </section>
   </main>
 
+  <div id="snapshot-modal" class="snapshot-modal" aria-hidden="true">
+    <img id="snapshot-modal-image" src="" alt="Expanded detection snapshot">
+  </div>
+
   <script>
     const statusUrl = "{{ url_for('status') }}";
+    const eventsUrl = "{{ url_for('api_events') }}";
     const runningStatus = document.getElementById("running-status");
     const pipelineState = document.getElementById("pipeline-state");
     const frameCount = document.getElementById("frame-count");
     const latestFrameSize = document.getElementById("latest-frame-size");
     const lastFrameTime = document.getElementById("last-frame-time");
     const lastErrorMessage = document.getElementById("last-error-message");
+    const metadataCount = document.getElementById("metadata-count");
+    const lastMetadataTime = document.getElementById("last-metadata-time");
+    const metadataParseError = document.getElementById("metadata-parse-error");
+    const lastDetectionSummary = document.getElementById("last-detection-summary");
+    const latestMetadataRaw = document.getElementById("latest-metadata-raw");
+    const modelSwitchForm = document.getElementById("model-switch-form");
+    const modelSelect = document.getElementById("model-select");
+    const modelSwitchButton = document.getElementById("model-switch-button");
+    const modelSwitchProgress = document.getElementById("model-switch-progress");
+    const modelSwitchMessage = document.getElementById("model-switch-message");
+    const activeModelId = document.getElementById("active-model-id");
+    const activeModelName = document.getElementById("active-model-name");
+    const modelPath = document.getElementById("model-path");
+    const labelPath = document.getElementById("label-path");
+    const detectionModule = document.getElementById("detection-module");
+    const confidenceThreshold = document.getElementById("confidence-threshold");
+    const modelSwitchError = document.getElementById("model-switch-error");
+    const eventCountToday = document.getElementById("event-count-today");
+    const classSummaryToday = document.getElementById("class-summary-today");
+    const eventsBody = document.getElementById("events-body");
+    const snapshotModal = document.getElementById("snapshot-modal");
+    const snapshotModalImage = document.getElementById("snapshot-modal-image");
+    const eventsToggle = document.getElementById("events-toggle");
+    const eventsContent = document.getElementById("events-content");
+    const liveImage = document.getElementById("live-image");
+    const detectionOverlay = document.getElementById("detection-overlay");
+    const overlayHoldMs = 1500;
+    let heldDetections = [];
+    let heldDetectionTime = 0;
 
     function setText(element, value) {
       element.textContent = value === null || value === undefined || value === "" ? "None" : value;
+    }
+
+    function setEventsExpanded(expanded) {
+      eventsToggle.setAttribute("aria-expanded", expanded ? "true" : "false");
+      eventsToggle.textContent = expanded ? "Hide" : "Show";
+      eventsContent.classList.toggle("events-body-collapsed", !expanded);
+    }
+
+    function setModelSwitching(active, message) {
+      modelSelect.disabled = active;
+      modelSwitchButton.disabled = active;
+      modelSwitchButton.textContent = active ? "Switching..." : "Switch Model";
+      modelSwitchProgress.classList.toggle("active", active);
+      if (message) {
+        modelSwitchMessage.textContent = message;
+      }
+    }
+
+
+    function formatValue(value) {
+      return value === null || value === undefined || value === "" ? "None" : value;
+    }
+
+    function formatConfidence(value) {
+      return value === null || value === undefined ? "None" : Number(value).toFixed(2);
+    }
+
+    function formatBBox(event) {
+      if (event.x === null || event.x === undefined) {
+        return "None";
+      }
+      return `${event.x}, ${event.y}, ${event.width}, ${event.height}`;
+    }
+
+    function firstPresent(object, keys) {
+      for (const key of keys) {
+        if (object && object[key] !== undefined && object[key] !== null) {
+          return object[key];
+        }
+      }
+      return null;
+    }
+
+    function findDetectionList(value) {
+      if (Array.isArray(value)) {
+        if (value.every((item) => item && typeof item === "object" && !Array.isArray(item))) {
+          return value;
+        }
+        for (const item of value) {
+          const found = findDetectionList(item);
+          if (found) {
+            return found;
+          }
+        }
+        return null;
+      }
+      if (!value || typeof value !== "object") {
+        return null;
+      }
+      for (const key of ["object_detection", "objects", "detections", "results", "predictions"]) {
+        if (Array.isArray(value[key])) {
+          return value[key];
+        }
+      }
+      for (const itemKey in value) {
+        if (!Object.prototype.hasOwnProperty.call(value, itemKey)) {
+          continue;
+        }
+        const found = findDetectionList(value[itemKey]);
+        if (found) {
+          return found;
+        }
+      }
+      return null;
+    }
+
+    function normalizeBox(detection) {
+      const rawBox = detection.rectangle || detection.bbox || detection.box;
+      let x = null;
+      let y = null;
+      let width = null;
+      let height = null;
+      if (Array.isArray(rawBox) && rawBox.length >= 4) {
+        x = rawBox[0];
+        y = rawBox[1];
+        width = rawBox[2];
+        height = rawBox[3];
+      } else if (rawBox && typeof rawBox === "object") {
+        x = rawBox.x;
+        y = rawBox.y;
+        width = rawBox.width !== undefined && rawBox.width !== null ? rawBox.width : rawBox.w;
+        height = rawBox.height !== undefined && rawBox.height !== null ? rawBox.height : rawBox.h;
+      } else {
+        x = detection.x;
+        y = detection.y;
+        width = detection.width;
+        height = detection.height;
+      }
+      const values = [x, y, width, height].map(Number);
+      if (values.some((value) => Number.isNaN(value))) {
+        return null;
+      }
+      const normalized = values.every((value) => value >= 0 && value <= 1);
+      return {x: values[0], y: values[1], width: values[2], height: values[3], normalized};
+    }
+
+    function extractOverlayDetections(metadata) {
+      const list = findDetectionList(metadata);
+      if (!list) {
+        return [];
+      }
+      return list.map((detection) => {
+        const box = normalizeBox(detection);
+        if (!box) {
+          return null;
+        }
+        return {
+          className: firstPresent(detection, ["label", "class_name", "class", "name"]) || "unknown",
+          confidence: firstPresent(detection, ["confidence", "score", "probability"]),
+          box,
+        };
+      }).filter(Boolean).slice(0, 20);
+    }
+
+    function renderDetectionOverlay(detections) {
+      detectionOverlay.textContent = "";
+      const imageWidth = liveImage.clientWidth;
+      const imageHeight = liveImage.clientHeight;
+      const naturalWidth = liveImage.naturalWidth || imageWidth;
+      const naturalHeight = liveImage.naturalHeight || imageHeight;
+      if (!imageWidth || !imageHeight) {
+        return;
+      }
+
+      for (const detection of detections) {
+        const box = detection.box;
+        const left = box.normalized ? box.x * imageWidth : box.x * imageWidth / naturalWidth;
+        const top = box.normalized ? box.y * imageHeight : box.y * imageHeight / naturalHeight;
+        const width = box.normalized ? box.width * imageWidth : box.width * imageWidth / naturalWidth;
+        const height = box.normalized ? box.height * imageHeight : box.height * imageHeight / naturalHeight;
+        if (width <= 0 || height <= 0) {
+          continue;
+        }
+
+        const element = document.createElement("div");
+        element.className = "detection-box";
+        const clampedLeft = Math.max(0, Math.min(left, imageWidth));
+        const clampedTop = Math.max(0, Math.min(top, imageHeight));
+        const clampedWidth = Math.max(0, Math.min(width, imageWidth - clampedLeft));
+        const clampedHeight = Math.max(0, Math.min(height, imageHeight - clampedTop));
+        if (clampedWidth <= 0 || clampedHeight <= 0) {
+          continue;
+        }
+        element.style.left = `${clampedLeft}px`;
+        element.style.top = `${clampedTop}px`;
+        element.style.width = `${clampedWidth}px`;
+        element.style.height = `${clampedHeight}px`;
+
+        const label = document.createElement("div");
+        label.className = "detection-label";
+        const confidence = detection.confidence === null || detection.confidence === undefined ? "" : ` ${Number(detection.confidence).toFixed(1)}`;
+        label.textContent = `${detection.className}${confidence}`;
+        element.appendChild(label);
+        detectionOverlay.appendChild(element);
+      }
+    }
+
+    function updateHeldDetections(metadata) {
+      const detections = extractOverlayDetections(metadata);
+      if (detections.length > 0) {
+        heldDetections = detections;
+        heldDetectionTime = Date.now();
+      }
+      if (Date.now() - heldDetectionTime <= overlayHoldMs) {
+        renderDetectionOverlay(heldDetections);
+      } else {
+        heldDetections = [];
+        renderDetectionOverlay([]);
+      }
+    }
+
+    function renderClassSummary(items) {
+      classSummaryToday.textContent = "";
+      if (!items || items.length === 0) {
+        const item = document.createElement("li");
+        item.textContent = "None";
+        classSummaryToday.appendChild(item);
+        return;
+      }
+      for (const summary of items) {
+        const item = document.createElement("li");
+        item.textContent = `${formatValue(summary.class_name)}: ${summary.count}`;
+        classSummaryToday.appendChild(item);
+      }
+    }
+
+    function openSnapshotModal(src, alt) {
+      snapshotModalImage.src = src;
+      snapshotModalImage.alt = alt || "Expanded detection snapshot";
+      snapshotModal.classList.add("active");
+      snapshotModal.setAttribute("aria-hidden", "false");
+    }
+
+    function closeSnapshotModal() {
+      snapshotModal.classList.remove("active");
+      snapshotModal.setAttribute("aria-hidden", "true");
+      snapshotModalImage.src = "";
+    }
+
+    function renderEvents(events) {
+      eventsBody.textContent = "";
+      if (!events || events.length === 0) {
+        const row = document.createElement("tr");
+        row.className = "empty-row";
+        const cell = document.createElement("td");
+        cell.colSpan = 5;
+        cell.textContent = "No detection events yet";
+        row.appendChild(cell);
+        eventsBody.appendChild(row);
+        return;
+      }
+
+      for (const event of events) {
+        const row = document.createElement("tr");
+        for (const value of [event.timestamp, event.class_name || "unknown", formatConfidence(event.confidence), formatBBox(event)]) {
+          const cell = document.createElement("td");
+          cell.textContent = formatValue(value);
+          row.appendChild(cell);
+        }
+
+        const snapshotCell = document.createElement("td");
+        if (event.snapshot_path) {
+          const image = document.createElement("img");
+          image.className = "snapshot-thumb";
+          image.src = `/${event.snapshot_path}`;
+          image.width = 160;
+          image.alt = `Snapshot for ${event.class_name || "unknown"}`;
+          image.addEventListener("dblclick", () => openSnapshotModal(image.src, image.alt));
+          snapshotCell.appendChild(image);
+        } else {
+          snapshotCell.textContent = "None";
+        }
+        row.appendChild(snapshotCell);
+        eventsBody.appendChild(row);
+      }
+    }
+
+    async function submitModelSwitch(event) {
+      event.preventDefault();
+      const modelId = modelSelect.value;
+      setText(modelSwitchError, "None");
+      setModelSwitching(true, "Stopping pipeline, applying model profile, and restarting...");
+      try {
+        const response = await fetch(modelSwitchForm.action, {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({model_id: modelId}),
+        });
+        const data = await response.json();
+        if (!response.ok || !data.ok) {
+          throw new Error(data.error || `HTTP ${response.status}`);
+        }
+        setModelSwitching(true, "Model switched. Reloading dashboard...");
+        setTimeout(() => window.location.reload(), 800);
+      } catch (error) {
+        setText(modelSwitchError, error.message);
+        setModelSwitching(false, "Restarting GStreamer pipeline...");
+      }
+    }
+
+    async function refreshEvents() {
+      try {
+        const response = await fetch(`${eventsUrl}?limit=50`, {cache: "no-store"});
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+        const data = await response.json();
+        setText(eventCountToday, data.event_count_today);
+        renderClassSummary(data.class_summary_today);
+        renderEvents(data.events);
+      } catch (error) {
+        setText(lastErrorMessage, `Events fetch failed: ${error.message}`);
+      }
     }
 
     async function refreshStatus() {
@@ -232,13 +905,41 @@
         setText(latestFrameSize, status.latest_frame_size);
         setText(lastFrameTime, status.last_frame_time);
         setText(lastErrorMessage, status.last_error_message);
+        setText(metadataCount, status.metadata_count);
+        setText(lastMetadataTime, status.last_metadata_time);
+        setText(metadataParseError, status.metadata_parse_error);
+        setText(lastDetectionSummary, status.last_detection_summary);
+        setText(latestMetadataRaw, status.latest_metadata_raw);
+        setText(activeModelId, status.active_model_id);
+        setText(activeModelName, status.active_model_name);
+        setText(modelPath, status.model_path);
+        setText(labelPath, status.label_path);
+        setText(detectionModule, status.detection_module);
+        setText(confidenceThreshold, status.confidence_threshold);
+        setText(modelSwitchError, status.model_switch_error);
+        updateHeldDetections(status.latest_metadata_json);
       } catch (error) {
         setText(lastErrorMessage, `Status fetch failed: ${error.message}`);
       }
     }
 
+    setEventsExpanded(false);
+    snapshotModal.addEventListener("click", closeSnapshotModal);
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        closeSnapshotModal();
+      }
+    });
+    modelSwitchForm.addEventListener("submit", submitModelSwitch);
+    eventsToggle.addEventListener("click", () => {
+      setEventsExpanded(eventsToggle.getAttribute("aria-expanded") !== "true");
+    });
     refreshStatus();
+    refreshEvents();
+    window.addEventListener("resize", () => renderDetectionOverlay(heldDetections));
+    liveImage.addEventListener("load", () => renderDetectionOverlay(heldDetections));
     setInterval(refreshStatus, 1000);
+    setInterval(refreshEvents, 3000);
   </script>
 </body>
 </html>
