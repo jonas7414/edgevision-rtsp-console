@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>IQ-9075 RTSP AI Detection Dashboard</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: Arial, Helvetica, sans-serif;
+      background: #f4f6f8;
+      color: #17202a;
+    }
+
+    body {
+      margin: 0;
+    }
+
+    main {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 28px 20px 40px;
+    }
+
+    h1 {
+      margin: 0 0 18px;
+      font-size: 28px;
+      font-weight: 700;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 20px;
+      padding: 14px;
+      background: #ffffff;
+      border: 1px solid #d7dee6;
+      border-radius: 8px;
+    }
+
+    .status {
+      margin-right: auto;
+      font-weight: 700;
+    }
+
+    .status span {
+      display: inline-block;
+      margin-left: 8px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 14px;
+    }
+
+    .running {
+      background: #d8f3dc;
+      color: #1b5e20;
+    }
+
+    .stopped {
+      background: #f8d7da;
+      color: #842029;
+    }
+
+    button {
+      min-width: 126px;
+      min-height: 38px;
+      border: 1px solid #1f4e79;
+      border-radius: 6px;
+      background: #245f92;
+      color: #ffffff;
+      font-size: 15px;
+      cursor: pointer;
+    }
+
+    button.secondary {
+      border-color: #7d1f2a;
+      background: #a12a38;
+    }
+
+    .diagnostics {
+      margin-bottom: 20px;
+      background: #ffffff;
+      border: 1px solid #d7dee6;
+      border-radius: 8px;
+      padding: 14px;
+    }
+
+    .diagnostics h2,
+    .live-view h2 {
+      margin: 0 0 12px;
+      font-size: 20px;
+    }
+
+    .status-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 10px 16px;
+      margin: 0;
+    }
+
+    .status-grid div {
+      min-width: 0;
+    }
+
+    .status-grid dt {
+      margin: 0 0 4px;
+      color: #52616f;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .status-grid dd {
+      margin: 0;
+      overflow-wrap: anywhere;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 14px;
+    }
+
+    .live-view {
+      background: #ffffff;
+      border: 1px solid #d7dee6;
+      border-radius: 8px;
+      padding: 14px;
+    }
+
+    img {
+      display: block;
+      width: 100%;
+      max-width: 960px;
+      height: auto;
+      background: #111820;
+      border: 1px solid #c8d0d8;
+    }
+
+    .error {
+      margin: 0 0 16px;
+      padding: 10px 12px;
+      border: 1px solid #e0a2a8;
+      border-radius: 6px;
+      background: #fff1f2;
+      color: #842029;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>IQ-9075 RTSP AI Detection Dashboard</h1>
+
+    {% if last_error %}
+    <p class="error">Last pipeline error: {{ last_error }}</p>
+    {% endif %}
+
+    <section class="toolbar" aria-label="Pipeline controls">
+      <div class="status">
+        Pipeline Status:
+        {% if running %}
+        <span id="running-status" class="running">Running</span>
+        {% else %}
+        <span id="running-status" class="stopped">Stopped</span>
+        {% endif %}
+      </div>
+
+      <form action="{{ url_for('start') }}" method="post">
+        <button type="submit">Start Pipeline</button>
+      </form>
+
+      <form action="{{ url_for('stop') }}" method="post">
+        <button class="secondary" type="submit">Stop Pipeline</button>
+      </form>
+    </section>
+
+    <section class="diagnostics" aria-label="Pipeline diagnostics">
+      <h2>Pipeline Status</h2>
+      <dl class="status-grid">
+        <div>
+          <dt>Pipeline Status</dt>
+          <dd id="pipeline-state">Loading</dd>
+        </div>
+        <div>
+          <dt>Frame Count</dt>
+          <dd id="frame-count">0</dd>
+        </div>
+        <div>
+          <dt>Latest Frame Size</dt>
+          <dd id="latest-frame-size">0</dd>
+        </div>
+        <div>
+          <dt>Last Frame Time</dt>
+          <dd id="last-frame-time">None</dd>
+        </div>
+        <div>
+          <dt>Last Error Message</dt>
+          <dd id="last-error-message">None</dd>
+        </div>
+      </dl>
+    </section>
+
+    <section class="live-view">
+      <h2>Live View</h2>
+      <img src="{{ url_for('video_feed') }}" width="960" alt="Live detection stream">
+    </section>
+  </main>
+
+  <script>
+    const statusUrl = "{{ url_for('status') }}";
+    const runningStatus = document.getElementById("running-status");
+    const pipelineState = document.getElementById("pipeline-state");
+    const frameCount = document.getElementById("frame-count");
+    const latestFrameSize = document.getElementById("latest-frame-size");
+    const lastFrameTime = document.getElementById("last-frame-time");
+    const lastErrorMessage = document.getElementById("last-error-message");
+
+    function setText(element, value) {
+      element.textContent = value === null || value === undefined || value === "" ? "None" : value;
+    }
+
+    async function refreshStatus() {
+      try {
+        const response = await fetch(statusUrl, {cache: "no-store"});
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+        const status = await response.json();
+
+        runningStatus.textContent = status.running ? "Running" : "Stopped";
+        runningStatus.className = status.running ? "running" : "stopped";
+        setText(pipelineState, status.pipeline_state);
+        setText(frameCount, status.frame_count);
+        setText(latestFrameSize, status.latest_frame_size);
+        setText(lastFrameTime, status.last_frame_time);
+        setText(lastErrorMessage, status.last_error_message);
+      } catch (error) {
+        setText(lastErrorMessage, `Status fetch failed: ${error.message}`);
+      }
+    }
+
+    refreshStatus();
+    setInterval(refreshStatus, 1000);
+  </script>
+</body>
+</html>

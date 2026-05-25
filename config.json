@@ -1,0 +1,11 @@
+{
+  "rtsp_url": "rtsp://192.168.7.161/ch01/1",
+  "model_path": "/etc/models/yolox_quantized.tflite",
+  "label_path": "/etc/labels/yolox.json",
+  "detection_module": "yolov8",
+  "confidence_threshold": 75.0,
+  "enable_wayland_display": true,
+  "enable_flask_stream": true,
+  "flask_host": "0.0.0.0",
+  "flask_port": 5000
+}
