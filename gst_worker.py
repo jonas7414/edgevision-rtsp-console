@@ -500,14 +500,6 @@ class GstWorker:
 
     def _detection_launch(self, source):
         profile = self.active_profile
-        detection_settings = _settings(object_profile.get("confidence_threshold") or 75.0)
-        pose_detection_post = " ".join([
-            "qtimlpostprocess name=parallel_pose_person_detection",
-            f"settings={detection_settings}",
-            "results=2",
-            f"module={object_profile.get("module", "yolov8")}",
-            f"labels={_prop(object_profile.get("label_path", "/etc/labels/yolox.json"))}",
-        ])
         return " ".join([
             source,
             "split. ! queue ! qtimetamux name=metamux ! tee name=postmeta",

@@ -46,8 +46,9 @@
     .source-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
     .source-tab { min-height: 42px; border: 1px solid var(--line); background: #fff; border-radius: 8px; cursor: pointer; font-weight: 800; color: #334155; }
     .source-tab.active { border-color: var(--accent); background: var(--accent-soft); color: #075e66; }
-    .source-panel { display: none; }
+    .source-panel { display: none; border: 1px solid var(--line); border-radius: 8px; padding: 12px; background: #f8fafc; }
     .source-panel.active { display: block; }
+    .source-panel h3 { margin: 14px 0 8px; font-size: 14px; }
     label { display: block; margin: 10px 0 5px; color: var(--muted); font-size: 12px; font-weight: 800; }
     input[type="text"], input[type="number"], input[type="file"], select { width: 100%; min-height: 38px; border: 1px solid #c9d2dc; border-radius: 8px; background: #fff; color: var(--text); padding: 8px 10px; }
     .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -71,6 +72,8 @@
     .debug-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
     .debug-head h2 { margin: 0; }
     .debug-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .debug-card[hidden] { display: none; }
+    #debug-toggle.active { background: var(--accent-soft); border-color: var(--accent); color: #075e66; }
     .copy-state { align-self: center; color: var(--muted); font-size: 12px; font-weight: 800; }
     .debug-grid { display: grid; grid-template-columns: repeat(4, minmax(130px, 1fr)); gap: 10px; margin-bottom: 12px; }
     .debug-item { border: 1px solid var(--line); border-radius: 8px; padding: 10px; background: #fbfcfd; min-width: 0; }
@@ -105,6 +108,7 @@
       </div>
       <div class="actions">
         <span id="run-pill" class="pill {{ 'running' if running else 'stopped' }}" data-i18n-state="{{ 'running' if running else 'stopped' }}">{{ 'RUNNING' if running else 'STOPPED' }}</span>
+        <button class="btn secondary" id="debug-toggle" type="button" aria-pressed="false"></button>
         <button class="btn secondary" id="lang-btn" type="button">EN</button>
         <form method="post" action="{{ url_for('start') }}"><button class="btn" type="submit" data-i18n="start">Start</button></form>
         <form method="post" action="{{ url_for('stop') }}"><button class="btn danger" type="submit" data-i18n="stop">Stop</button></form>
@@ -142,6 +146,13 @@
               <input id="rtsp_url" name="rtsp_url" type="text" value="{{ source.rtsp_url or '' }}">
               <label for="rtsp_latency" data-i18n="latency">Latency ms</label>
               <input id="rtsp_latency" name="rtsp_latency" type="number" min="0" value="{{ source.rtsp_latency or 100 }}">
+              <div style="height:14px"></div>
+              <h3 data-i18n="rtspScan">RTSP Scan</h3>
+              <div class="two">
+                <input id="scan-subnet" type="text" placeholder="192.168.7.0/24">
+                <button id="scan-btn" class="btn secondary" type="button" data-i18n="scan">Scan</button>
+              </div>
+              <div id="scan-results" class="scan-results"></div>
             </div>
             <div id="panel-video" class="source-panel">
               <label for="video_path" data-i18n="videoFile">Video file</label>
@@ -149,6 +160,11 @@
                 <option value="" data-i18n="selectVideo">Select video</option>
                 {% for video in video_files %}<option value="{{ video }}" {% if source.video_path == video %}selected{% endif %}>{{ video.split('/')[-1] }}</option>{% endfor %}
               </select>
+              <div style="height:14px"></div>
+              <label for="video-upload" data-i18n="uploadVideo">Upload video</label>
+              <input id="video-upload" name="video" type="file" accept="video/*,.h264" form="video-upload-form">
+              <div style="height:10px"></div>
+              <button class="btn secondary" type="submit" form="video-upload-form" data-i18n="upload">Upload</button>
             </div>
             <div id="panel-camera" class="source-panel">
               <div class="two">
@@ -163,19 +179,7 @@
             <div style="height:12px"></div>
             <button class="btn secondary" type="submit" data-i18n="applySource">Apply Source</button>
           </form>
-          <form method="post" action="{{ url_for('upload_video') }}" enctype="multipart/form-data" style="margin-top:12px">
-            <label for="video-upload" data-i18n="uploadVideo">Upload video</label>
-            <input id="video-upload" name="video" type="file" accept="video/*,.h264">
-            <div style="height:10px"></div>
-            <button class="btn secondary" type="submit" data-i18n="upload">Upload</button>
-          </form>
-          <div style="height:14px"></div>
-          <h2 data-i18n="rtspScan">RTSP Scan</h2>
-          <div class="two">
-            <input id="scan-subnet" type="text" placeholder="192.168.7.0/24">
-            <button id="scan-btn" class="btn secondary" type="button" data-i18n="scan">Scan</button>
-          </div>
-          <div id="scan-results" class="scan-results"></div>
+          <form id="video-upload-form" method="post" action="{{ url_for('upload_video') }}" enctype="multipart/form-data"></form>
           {% if last_error or model_switch_error %}<div class="notice">{{ last_error or model_switch_error }}</div>{% endif %}
         </section>
 
@@ -211,7 +215,7 @@
           <div class="metric"><small data-i18n="eventsToday">Events Today</small><strong id="event-count">{{ event_count_today }}</strong></div>
         </section>
 
-        <section class="card debug-card">
+        <section class="card debug-card" hidden>
           <div class="debug-head">
             <h2 data-i18n="debug">Debug</h2>
             <div class="debug-actions">
@@ -268,8 +272,8 @@
 
   <script>
     const i18n = {
-      zh: {appTitle:'RTSP AI 儀表板', appSubtitle:'Qualcomm IM SDK 影像分析工作台', start:'啟動', stop:'停止', mode:'功能模式', source:'來源', video:'影片', camera:'本地 Camera', rtspUrl:'RTSP URL', latency:'延遲 ms', videoFile:'影片檔案', selectVideo:'選擇影片', cameraId:'Camera ID', framerate:'幀率', width:'寬度', height:'高度', applySource:'套用來源', uploadVideo:'上傳影片', upload:'上傳', rtspScan:'RTSP 掃描', scan:'掃描', liveView:'即時畫面', pipeline:'Pipeline', frames:'畫面數', metadata:'Metadata', eventsToday:'今日事件', events:'事件', time:'時間', class:'類別', confidence:'信心值', snapshot:'截圖', close:'關閉', running:'運行中', stopped:'已停止', scanning:'掃描中...', noRtsp:'沒有找到 RTSP port', debug:'除錯', refresh:'重新整理', copyDebug:'複製 Debug', copied:'已複製', copyFailed:'無法自動複製，已選取文字', activeMode:'模式', frameAge:'畫面延遲', lastFrame:'最後畫面', frameSize:'畫面 bytes', busType:'Bus 類型', busSource:'Bus 來源', error:'錯誤', lastBus:'最後 bus 訊息', pipelineLaunch:'Pipeline 字串', sourceConfig:'來源設定', statusJson:'Status JSON', previewFps:'預覽 FPS', previewSettings:'Web 預覽 FPS', videoPreviewFps:'影片 FPS', rtspPreviewFps:'RTSP FPS', heavyPreviewFps:'重模式 FPS', applyPreview:'套用 FPS', parallelObject:'物件偵測', parallelClassification:'分類', parallelPose:'姿態偵測', parallelSegmentation:'語意分割', clearEvents:'清除', clearEventsFailed:'清除失敗', clearEventsConfirm:'確定要清除所有事件紀錄？'},
-      en: {appTitle:'RTSP AI Dashboard', appSubtitle:'Qualcomm IM SDK video analytics workspace', start:'Start', stop:'Stop', mode:'Mode', source:'Source', video:'Video', camera:'Local Camera', rtspUrl:'RTSP URL', latency:'Latency ms', videoFile:'Video file', selectVideo:'Select video', cameraId:'Camera ID', framerate:'Framerate', width:'Width', height:'Height', applySource:'Apply Source', uploadVideo:'Upload video', upload:'Upload', rtspScan:'RTSP Scan', scan:'Scan', liveView:'Live View', pipeline:'Pipeline', frames:'Frames', metadata:'Metadata', eventsToday:'Events Today', events:'Events', time:'Time', class:'Class', confidence:'Confidence', snapshot:'Snapshot', close:'Close', running:'RUNNING', stopped:'STOPPED', scanning:'Scanning...', noRtsp:'No open RTSP ports', debug:'Debug', refresh:'Refresh', copyDebug:'Copy Debug', copied:'Copied', copyFailed:'Auto copy failed; text selected', activeMode:'Mode', frameAge:'Frame age', lastFrame:'Last frame', frameSize:'Frame bytes', busType:'Bus type', busSource:'Bus source', error:'Error', lastBus:'Last bus message', pipelineLaunch:'Pipeline launch', sourceConfig:'Source config', statusJson:'Status JSON', previewFps:'Preview FPS', previewSettings:'Web Preview FPS', videoPreviewFps:'Video FPS', rtspPreviewFps:'RTSP FPS', heavyPreviewFps:'Heavy Mode FPS', applyPreview:'Apply FPS', parallelObject:'Object Detection', parallelClassification:'Classification', parallelPose:'Pose Detection', parallelSegmentation:'Segmentation', clearEvents:'Clear', clearEventsFailed:'Clear failed', clearEventsConfirm:'Clear all event records?'}
+      zh: {appTitle:'RTSP AI 儀表板', appSubtitle:'Qualcomm IM SDK 影像分析工作台', start:'啟動', stop:'停止', mode:'功能模式', source:'來源', video:'影片', camera:'本地 Camera', rtspUrl:'RTSP URL', latency:'延遲 ms', videoFile:'影片檔案', selectVideo:'選擇影片', cameraId:'Camera ID', framerate:'幀率', width:'寬度', height:'高度', applySource:'套用來源', uploadVideo:'上傳影片', upload:'上傳', rtspScan:'RTSP 掃描', scan:'掃描', liveView:'即時畫面', pipeline:'Pipeline', frames:'畫面數', metadata:'Metadata', eventsToday:'今日事件', events:'事件', time:'時間', class:'類別', confidence:'信心值', snapshot:'截圖', close:'關閉', running:'運行中', stopped:'已停止', scanning:'掃描中...', noRtsp:'沒有找到 RTSP port', debug:'除錯', refresh:'重新整理', copyDebug:'複製 Debug', copied:'已複製', copyFailed:'無法自動複製，已選取文字', activeMode:'模式', frameAge:'畫面延遲', lastFrame:'最後畫面', frameSize:'畫面 bytes', busType:'Bus 類型', busSource:'Bus 來源', error:'錯誤', lastBus:'最後 bus 訊息', pipelineLaunch:'Pipeline 字串', sourceConfig:'來源設定', statusJson:'Status JSON', previewFps:'預覽 FPS', previewSettings:'Web 預覽 FPS', videoPreviewFps:'影片 FPS', rtspPreviewFps:'RTSP FPS', heavyPreviewFps:'重模式 FPS', applyPreview:'套用 FPS', parallelObject:'物件偵測', parallelClassification:'分類', parallelPose:'姿態偵測', parallelSegmentation:'語意分割', clearEvents:'清除', clearEventsFailed:'清除失敗', clearEventsConfirm:'確定要清除所有事件紀錄？', showDebug:'顯示 Debug', hideDebug:'隱藏 Debug'},
+      en: {appTitle:'RTSP AI Dashboard', appSubtitle:'Qualcomm IM SDK video analytics workspace', start:'Start', stop:'Stop', mode:'Mode', source:'Source', video:'Video', camera:'Local Camera', rtspUrl:'RTSP URL', latency:'Latency ms', videoFile:'Video file', selectVideo:'Select video', cameraId:'Camera ID', framerate:'Framerate', width:'Width', height:'Height', applySource:'Apply Source', uploadVideo:'Upload video', upload:'Upload', rtspScan:'RTSP Scan', scan:'Scan', liveView:'Live View', pipeline:'Pipeline', frames:'Frames', metadata:'Metadata', eventsToday:'Events Today', events:'Events', time:'Time', class:'Class', confidence:'Confidence', snapshot:'Snapshot', close:'Close', running:'RUNNING', stopped:'STOPPED', scanning:'Scanning...', noRtsp:'No open RTSP ports', debug:'Debug', refresh:'Refresh', copyDebug:'Copy Debug', copied:'Copied', copyFailed:'Auto copy failed; text selected', activeMode:'Mode', frameAge:'Frame age', lastFrame:'Last frame', frameSize:'Frame bytes', busType:'Bus type', busSource:'Bus source', error:'Error', lastBus:'Last bus message', pipelineLaunch:'Pipeline launch', sourceConfig:'Source config', statusJson:'Status JSON', previewFps:'Preview FPS', previewSettings:'Web Preview FPS', videoPreviewFps:'Video FPS', rtspPreviewFps:'RTSP FPS', heavyPreviewFps:'Heavy Mode FPS', applyPreview:'Apply FPS', parallelObject:'Object Detection', parallelClassification:'Classification', parallelPose:'Pose Detection', parallelSegmentation:'Segmentation', clearEvents:'Clear', clearEventsFailed:'Clear failed', clearEventsConfirm:'Clear all event records?', showDebug:'Show Debug', hideDebug:'Hide Debug'}
     };
     let lang = localStorage.getItem('lang') || 'zh';
     const runPill = document.getElementById('run-pill');
@@ -278,6 +282,20 @@
     const renderedPreviewFps = JSON.parse(document.querySelector(".page").dataset.previewFps || "{}");
     let previewIntervalMs = 160;
     let liveFrameTimer = null;
+    const debugCard = document.querySelector(".debug-card");
+    const debugToggle = document.getElementById("debug-toggle");
+    let debugVisible = localStorage.getItem("debugVisible") === "true";
+
+    function setDebugVisible(visible) {
+      debugVisible = visible;
+      localStorage.setItem("debugVisible", visible ? "true" : "false");
+      if (debugCard) debugCard.hidden = !visible;
+      if (debugToggle) {
+        debugToggle.classList.toggle("active", visible);
+        debugToggle.setAttribute("aria-pressed", visible ? "true" : "false");
+        debugToggle.textContent = i18n[lang][visible ? "hideDebug" : "showDebug"];
+      }
+    }
 
     function applyLang() {
       document.documentElement.lang = lang === 'zh' ? 'zh-Hant' : 'en';
@@ -285,8 +303,10 @@
       document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = i18n[lang][el.dataset.i18n] || el.textContent; });
       document.querySelectorAll('[data-zh][data-en]').forEach(el => { el.textContent = lang === 'zh' ? el.dataset.zh : el.dataset.en; });
       updateRunPill(runPill.dataset.i18nState || 'stopped');
+      setDebugVisible(debugVisible);
     }
     document.getElementById('lang-btn').addEventListener('click', () => { lang = lang === 'zh' ? 'en' : 'zh'; localStorage.setItem('lang', lang); applyLang(); });
+    debugToggle.addEventListener("click", () => setDebugVisible(!debugVisible));
 
     const sourceType = document.getElementById('source_type');
     function selectSource(type) {

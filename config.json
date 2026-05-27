@@ -1,7 +1,7 @@
 {
-  "active_mode": "SEGMENTATION",
+  "active_mode": "PARALLEL",
   "source": {
-    "type": "video",
+    "type": "rtsp",
     "rtsp_url": "rtsp://192.168.7.161/ch01/1",
     "rtsp_latency": 100,
     "video_path": "static/uploads/videos/worker-zone-detection.mp4",
@@ -201,7 +201,7 @@
       "mode_id": "PARALLEL"
     }
   },
-  "active_model": "SEGMENTATION",
+  "active_model": "PARALLEL",
   "preview_fps": {
     "video": 20.0,
     "rtsp": 12.0,
