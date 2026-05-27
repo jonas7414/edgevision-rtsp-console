@@ -9,6 +9,7 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS detection_events (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     timestamp TEXT NOT NULL,
+    mode_id TEXT,
     class_name TEXT,
     confidence REAL,
     x INTEGER,
@@ -38,6 +39,9 @@ def _utc_now():
 def init_db(db_path="events.db"):
     with _connect(db_path) as conn:
         conn.execute(SCHEMA)
+        columns = {row["name"] for row in conn.execute("PRAGMA table_info(detection_events)").fetchall()}
+        if "mode_id" not in columns:
+            conn.execute("ALTER TABLE detection_events ADD COLUMN mode_id TEXT")
         conn.commit()
 
 
@@ -50,6 +54,7 @@ def insert_detection_event(
     height,
     snapshot_path,
     raw_metadata,
+    mode_id=None,
     db_path="events.db",
 ):
     timestamp = _utc_now()
@@ -59,6 +64,7 @@ def insert_detection_event(
             """
             INSERT INTO detection_events (
                 timestamp,
+                mode_id,
                 class_name,
                 confidence,
                 x,
@@ -68,10 +74,11 @@ def insert_detection_event(
                 snapshot_path,
                 raw_metadata,
                 created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 timestamp,
+                mode_id,
                 class_name,
                 confidence,
                 x,
@@ -95,6 +102,7 @@ def get_recent_events(limit=50, db_path="events.db"):
             SELECT
                 id,
                 timestamp,
+                mode_id,
                 class_name,
                 confidence,
                 x,
@@ -141,3 +149,10 @@ def get_class_summary_today(db_path="events.db"):
             (f"{today_prefix}T00:00:00", f"{today_prefix}T23:59:59.999999"),
         ).fetchall()
     return [dict(row) for row in rows]
+
+
+def clear_detection_events(db_path="events.db"):
+    with _connect(db_path) as conn:
+        cursor = conn.execute("DELETE FROM detection_events")
+        conn.commit()
+        return cursor.rowcount

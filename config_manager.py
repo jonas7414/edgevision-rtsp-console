@@ -4,115 +4,360 @@ import copy
 import json
 from pathlib import Path
 
-
 BASE_DIR = Path(__file__).resolve().parent
 CONFIG_PATH = BASE_DIR / "config.json"
-MODEL_FIELDS = (
-    "display_name",
-    "model_path",
-    "label_path",
-    "detection_module",
-    "confidence_threshold",
-    "description",
-)
+
+MODE_DEFAULTS = {
+    "OBJECT_DETECTION": {
+        "display_name": "Object Detection",
+        "display_name_zh": "物件偵測",
+        "model_path": "/etc/models/yolox_quantized.tflite",
+        "label_path": "/etc/labels/yolox.json",
+        "module": "yolov8",
+        "confidence_threshold": 75.0,
+        "results": 4,
+        "metadata_events": True,
+        "description": "Detect objects and parse JSON metadata events.",
+        "description_zh": "偵測物件並解析 JSON metadata events。",
+    },
+    "CLASSIFICATION": {
+        "display_name": "Classification",
+        "display_name_zh": "影像分類",
+        "model_path": "/etc/models/inception_v3_quantized.tflite",
+        "label_path": "/etc/labels/classification.json",
+        "module": "mobilenet-softmax",
+        "confidence_threshold": 40.0,
+        "results": 2,
+        "metadata_events": False,
+        "description": "Classify the scene and keep metadata parsing disabled.",
+        "description_zh": "分類影像場景，不啟用 metadata parser。",
+    },
+    "POSE_DETECTION": {
+        "display_name": "Pose Detection",
+        "display_name_zh": "姿態偵測",
+        "model_path": "/etc/models/hrnet_pose_quantized.tflite",
+        "label_path": "/etc/labels/hrnet_pose.json",
+        "settings_path": "/etc/labels/hrnet_pose_settings.json",
+        "module": "hrnet",
+        "confidence_threshold": None,
+        "results": 2,
+        "metadata_events": False,
+        "description": "Run HRNet pose detection overlay.",
+        "description_zh": "執行 HRNet 姿態偵測 overlay。",
+    },
+    "SEGMENTATION": {
+        "display_name": "Segmentation",
+        "display_name_zh": "語意分割",
+        "model_path": "/etc/models/deeplabv3_plus_mobilenet_quantized.tflite",
+        "label_path": "/etc/labels/deeplabv3_resnet50.json",
+        "module": "deeplab-argmax",
+        "confidence_threshold": None,
+        "results": None,
+        "metadata_events": False,
+        "description": "Run semantic segmentation overlay.",
+        "description_zh": "執行語意分割 overlay。",
+    },
+    "PARALLEL": {
+        "display_name": "Parallel Inference",
+        "display_name_zh": "並行推論",
+        "metadata_events": False,
+        "description": "Run object detection, classification, pose detection, and segmentation side by side.",
+        "description_zh": "以四分割畫面同時執行物件偵測、分類、姿態偵測與分割。",
+        "object_detection": {
+            "model_path": "/etc/models/yolox_quantized.tflite",
+            "label_path": "/etc/labels/yolox.json",
+            "module": "yolov8",
+            "confidence_threshold": 40.0,
+            "results": 10,
+        },
+        "classification": {
+            "model_path": "/etc/models/inception_v3_quantized.tflite",
+            "label_path": "/etc/labels/classification.json",
+            "module": "mobilenet-softmax",
+            "confidence_threshold": 40.0,
+            "results": 2,
+        },
+        "pose_detection": {
+            "model_path": "/etc/models/hrnet_pose_quantized.tflite",
+            "label_path": "/etc/labels/hrnet_pose.json",
+            "settings_path": "/etc/labels/hrnet_pose_settings.json",
+            "module": "hrnet",
+            "results": 2,
+        },
+        "segmentation": {
+            "model_path": "/etc/models/deeplabv3_plus_mobilenet_quantized.tflite",
+            "label_path": "/etc/labels/deeplabv3_resnet50.json",
+            "module": "deeplab-argmax",
+        },
+    },
+}
+
+PREVIEW_FPS_DEFAULT = {
+    "video": 20,
+    "rtsp": 12,
+    "heavy": 5,
+}
+
+SOURCE_DEFAULT = {
+    "type": "rtsp",
+    "rtsp_url": "rtsp://192.168.7.161/ch01/1",
+    "rtsp_latency": 100,
+    "video_path": "",
+    "camera_id": 0,
+    "camera_width": 1280,
+    "camera_height": 720,
+    "camera_framerate": "30/1",
+}
+
+TOP_LEVEL_DEFAULTS = {
+    "active_mode": "OBJECT_DETECTION",
+    "source": SOURCE_DEFAULT,
+    "enable_wayland_display": True,
+    "enable_flask_stream": True,
+    "enable_event_db": True,
+    "db_path": "events.db",
+    "enable_snapshot": True,
+    "snapshot_dir": "static/snapshots",
+    "event_cooldown_seconds": 2.0,
+    "max_events_per_metadata": 20,
+    "flask_host": "0.0.0.0",
+    "flask_port": 5000,
+    "upload_dir": "static/uploads/videos",
+    "rtsp_scan_subnet": "",
+    "preview_fps": PREVIEW_FPS_DEFAULT,
+}
+
+LEGACY_MODE_MAP = {
+    "detection": "OBJECT_DETECTION",
+    "classification": "CLASSIFICATION",
+    "pose": "POSE_DETECTION",
+    "segmentation": "SEGMENTATION",
+    "detection_pose": "PARALLEL",
+    "parallel": "PARALLEL",
+}
 
 
 def load_config(config_path=CONFIG_PATH):
-    with Path(config_path).open("r", encoding="utf-8") as config_file:
-        config = json.load(config_file)
-    return normalize_config(config)
+    path = Path(config_path)
+    if not path.exists():
+        config = normalize_config({})
+        save_config(config, path)
+        return config
+    with path.open("r", encoding="utf-8") as config_file:
+        return normalize_config(json.load(config_file))
 
 
 def save_config(config, config_path=CONFIG_PATH):
     path = Path(config_path)
     path.write_text(json.dumps(normalize_config(config), indent=2) + "\n", encoding="utf-8")
 
+
 def normalize_config(config):
-    normalized = copy.deepcopy(config)
-    legacy_profile = _legacy_profile_from_config(normalized)
+    normalized = copy.deepcopy(config or {})
+    for key, value in TOP_LEVEL_DEFAULTS.items():
+        normalized.setdefault(key, copy.deepcopy(value))
 
-    models = normalized.get("models")
-    if not isinstance(models, dict) or not models:
-        models = {"default": legacy_profile}
-        normalized["models"] = models
-        normalized["active_model"] = normalized.get("active_model") or "default"
-    else:
-        for model_id, profile in list(models.items()):
-            if not isinstance(profile, dict):
-                models[model_id] = copy.deepcopy(legacy_profile)
-                continue
-            merged = copy.deepcopy(legacy_profile)
-            merged.update(profile)
-            models[model_id] = merged
-        active_model = normalized.get("active_model")
-        if active_model not in models:
-            normalized["active_model"] = next(iter(models))
+    normalized["active_mode"] = _normalize_mode_id(normalized.get("active_mode") or normalized.get("active_model"))
 
+    source = normalized.get("source") if isinstance(normalized.get("source"), dict) else {}
+    if normalized.get("rtsp_url") and not source.get("rtsp_url"):
+        source["rtsp_url"] = normalized.get("rtsp_url")
+    for key, value in SOURCE_DEFAULT.items():
+        source.setdefault(key, value)
+    if source.get("type") == "file":
+        source["type"] = "video"
+    if source.get("type") not in ("rtsp", "video", "camera"):
+        source["type"] = "rtsp"
+    normalized["source"] = source
+    normalized["rtsp_url"] = source.get("rtsp_url", "")
+    normalized["preview_fps"] = _normalize_preview_fps(normalized.get("preview_fps"))
+
+    incoming_modes = normalized.get("modes") if isinstance(normalized.get("modes"), dict) else {}
+    incoming_models = normalized.get("models") if isinstance(normalized.get("models"), dict) else {}
+    modes = {}
+    for mode_id, defaults in MODE_DEFAULTS.items():
+        profile = copy.deepcopy(defaults)
+        for incoming_key in (mode_id, mode_id.lower(), _legacy_key(mode_id)):
+            if incoming_key in incoming_modes and isinstance(incoming_modes[incoming_key], dict):
+                profile.update(incoming_modes[incoming_key])
+            if incoming_key in incoming_models and isinstance(incoming_models[incoming_key], dict):
+                profile.update(_legacy_profile(incoming_models[incoming_key]))
+        profile["mode_id"] = mode_id
+        modes[mode_id] = profile
+    normalized["modes"] = modes
+    normalized["models"] = modes
+    normalized["active_model"] = normalized["active_mode"]
     return normalized
 
 
-def _legacy_profile_from_config(config):
-    return {
-        "display_name": config.get("display_name") or "Default Detection Model",
-        "model_path": config.get("model_path", ""),
-        "label_path": config.get("label_path", ""),
-        "detection_module": config.get("detection_module", "yolov8"),
-        "confidence_threshold": config.get("confidence_threshold", 75.0),
-        "description": config.get("description") or "Legacy model profile converted from top-level config",
-    }
+def _normalize_preview_fps(value):
+    incoming = value if isinstance(value, dict) else {}
+    normalized = {}
+    for key, default in PREVIEW_FPS_DEFAULT.items():
+        try:
+            fps = float(incoming.get(key, default))
+        except (TypeError, ValueError):
+            fps = float(default)
+        normalized[key] = max(1.0, min(30.0, fps))
+    return normalized
 
 
-def get_active_model_profile(config):
+def _normalize_mode_id(mode_id):
+    if not mode_id:
+        return "OBJECT_DETECTION"
+    text = str(mode_id)
+    if text in MODE_DEFAULTS:
+        return text
+    return LEGACY_MODE_MAP.get(text.lower(), "OBJECT_DETECTION")
+
+
+def _legacy_key(mode_id):
+    for old, new in LEGACY_MODE_MAP.items():
+        if new == mode_id:
+            return old
+    return mode_id.lower()
+
+
+def _legacy_profile(profile):
+    converted = copy.deepcopy(profile)
+    if "detection_module" in converted and "module" not in converted:
+        converted["module"] = converted["detection_module"]
+    return converted
+
+
+def get_active_mode_profile(config):
     normalized = normalize_config(config)
-    model_id = normalized.get("active_model")
-    profile = copy.deepcopy(normalized["models"][model_id])
-    profile["model_id"] = model_id
+    mode_id = normalized.get("active_mode")
+    profile = copy.deepcopy(normalized["modes"][mode_id])
+    profile["mode_id"] = mode_id
     return profile
 
 
-def set_active_model(config, model_id):
+def get_active_model_profile(config):
+    return get_active_mode_profile(config)
+
+
+def set_active_mode(config, mode_id):
     normalized = normalize_config(config)
-    if model_id not in normalized.get("models", {}):
-        raise ValueError(f"Unknown model_id: {model_id}")
-    normalized["active_model"] = model_id
+    mode_id = _normalize_mode_id(mode_id)
+    if mode_id not in normalized.get("modes", {}):
+        raise ValueError(f"Unknown mode_id: {mode_id}")
+    normalized["active_mode"] = mode_id
+    normalized["active_model"] = mode_id
     return normalized
 
 
-def validate_model_profile(profile, model_id=None, check_files=True):
+def set_active_model(config, model_id):
+    return set_active_mode(config, model_id)
+
+
+def set_source(config, source_type=None, rtsp_url=None, video_path=None, camera_id=None, camera_width=None, camera_height=None, camera_framerate=None, rtsp_latency=None):
+    normalized = normalize_config(config)
+    source = copy.deepcopy(normalized.get("source", {}))
+    if source_type:
+        if source_type == "file":
+            source_type = "video"
+        if source_type not in ("rtsp", "video", "camera"):
+            raise ValueError("source type must be rtsp, video, or camera")
+        source["type"] = source_type
+    if rtsp_url is not None:
+        source["rtsp_url"] = str(rtsp_url).strip()
+    if video_path is not None:
+        source["video_path"] = str(video_path).strip()
+    if camera_id not in (None, ""):
+        source["camera_id"] = int(camera_id)
+    if camera_width not in (None, ""):
+        source["camera_width"] = int(camera_width)
+    if camera_height not in (None, ""):
+        source["camera_height"] = int(camera_height)
+    if camera_framerate not in (None, ""):
+        source["camera_framerate"] = str(camera_framerate).strip()
+    if rtsp_latency not in (None, ""):
+        source["rtsp_latency"] = int(rtsp_latency)
+    normalized["source"] = source
+    normalized["rtsp_url"] = source.get("rtsp_url", "")
+    return normalized
+
+
+def set_preview_fps(config, video=None, rtsp=None, heavy=None):
+    normalized = normalize_config(config)
+    current = copy.deepcopy(normalized.get("preview_fps", PREVIEW_FPS_DEFAULT))
+    for key, value in (("video", video), ("rtsp", rtsp), ("heavy", heavy)):
+        if value not in (None, ""):
+            current[key] = value
+    normalized["preview_fps"] = _normalize_preview_fps(current)
+    return normalized
+
+
+def validate_mode_profile(profile, mode_id=None, check_files=True):
+    mode_id = _normalize_mode_id(mode_id or profile.get("mode_id"))
     errors = []
-    if model_id is not None and not model_id:
-        errors.append("model_id is required")
+    if mode_id == "PARALLEL":
+        for group in ("object_detection", "classification", "pose_detection", "segmentation"):
+            sub_profile = profile.get(group, {})
+            _require_file(errors, sub_profile.get("model_path"), f"{group}.model_path", check_files)
+            _require_file(errors, sub_profile.get("label_path"), f"{group}.label_path", check_files)
+        _require_file(errors, profile.get("pose_detection", {}).get("settings_path"), "pose_detection.settings_path", check_files)
+    else:
+        _require_file(errors, profile.get("model_path"), "model_path", check_files)
+        _require_file(errors, profile.get("label_path"), "label_path", check_files)
+        if mode_id == "POSE_DETECTION":
+            _require_file(errors, profile.get("settings_path"), "settings_path", check_files)
+        if not profile.get("module"):
+            errors.append("module is required")
+    threshold = profile.get("confidence_threshold")
+    if threshold not in (None, ""):
+        try:
+            float(threshold)
+        except (TypeError, ValueError):
+            errors.append("confidence_threshold must be a number")
+    return (False, "; ".join(errors)) if errors else (True, None)
 
-    model_path = profile.get("model_path")
-    label_path = profile.get("label_path")
-    detection_module = profile.get("detection_module")
 
-    if not model_path:
-        errors.append("model_path is required")
-    elif check_files and not Path(model_path).exists():
-        errors.append(f"model_path does not exist: {model_path}")
+def validate_model_profile(profile, model_id=None, check_files=True):
+    return validate_mode_profile(profile, mode_id=model_id, check_files=check_files)
 
-    if not label_path:
-        errors.append("label_path is required")
-    elif check_files and not Path(label_path).exists():
-        errors.append(f"label_path does not exist: {label_path}")
 
-    if not detection_module:
-        errors.append("detection_module is required")
-
-    try:
-        float(profile.get("confidence_threshold"))
-    except (TypeError, ValueError):
-        errors.append("confidence_threshold must be a number")
-
-    if errors:
-        return False, "; ".join(errors)
-    return True, None
+def validate_active_mode(config, check_files=True):
+    normalized = normalize_config(config)
+    profile = get_active_mode_profile(normalized)
+    ok, error = validate_mode_profile(profile, profile.get("mode_id"), check_files=check_files)
+    if not ok:
+        return ok, error
+    return validate_source(normalized, check_files=check_files)
 
 
 def validate_active_model(config, check_files=True):
-    normalized = normalize_config(config)
-    model_id = normalized.get("active_model")
-    if model_id not in normalized.get("models", {}):
-        return False, f"active_model does not exist: {model_id}"
-    return validate_model_profile(normalized["models"][model_id], model_id=model_id, check_files=check_files)
+    return validate_active_mode(config, check_files=check_files)
+
+
+def validate_source(config, check_files=True):
+    source = normalize_config(config).get("source", {})
+    if source.get("type") == "rtsp":
+        if not source.get("rtsp_url"):
+            return False, "rtsp_url is required"
+    elif source.get("type") == "video":
+        video_path = source.get("video_path")
+        if not video_path:
+            return False, "video_path is required"
+        if check_files and not Path(video_path).exists():
+            return False, f"video_path does not exist: {video_path}"
+    elif source.get("type") == "camera":
+        try:
+            int(source.get("camera_id", 0))
+            int(source.get("camera_width", 1280))
+            int(source.get("camera_height", 720))
+        except (TypeError, ValueError):
+            return False, "camera id/width/height must be integers"
+        if not source.get("camera_framerate"):
+            return False, "camera_framerate is required"
+    else:
+        return False, "source type must be rtsp, video, or camera"
+    return True, None
+
+
+def _require_file(errors, path_value, field, check_files):
+    if not path_value:
+        errors.append(f"{field} is required")
+    elif check_files and not Path(path_value).exists():
+        errors.append(f"{field} does not exist: {path_value}")

@@ -5,21 +5,24 @@ import time
 from pathlib import Path
 
 from flask import Flask, Response, jsonify, redirect, render_template, request, url_for
+from werkzeug.utils import secure_filename
 
 from config_manager import (
-    get_active_model_profile,
+    get_active_mode_profile,
     load_config,
     save_config,
-    set_active_model,
-    validate_model_profile,
+    set_active_mode,
+    set_preview_fps,
+    set_source,
+    validate_mode_profile,
 )
-from db import get_class_summary_today, get_event_count_today, get_recent_events, init_db
+from db import clear_detection_events, get_class_summary_today, get_event_count_today, get_recent_events, init_db
 from gst_worker import GstWorker
+from rtsp_scanner import scan_rtsp_hosts
 
 
 BASE_DIR = Path(__file__).resolve().parent
 CONFIG_PATH = BASE_DIR / "config.json"
-
 
 config = load_config(CONFIG_PATH)
 model_switch_lock = threading.Lock()
@@ -44,12 +47,22 @@ def reload_runtime_config():
     return config
 
 
+def _video_files():
+    upload_dir = BASE_DIR / config.get("upload_dir", "static/uploads/videos")
+    upload_dir.mkdir(parents=True, exist_ok=True)
+    return [
+        path.relative_to(BASE_DIR).as_posix()
+        for path in sorted(upload_dir.glob("*"))
+        if path.is_file() and path.suffix.lower() in {".mp4", ".mov", ".m4v", ".h264"}
+    ]
+
+
 @app.route("/")
 def index():
     recent_events = get_recent_events(50, db_path=db_path)
     event_count_today = get_event_count_today(db_path=db_path)
     class_summary_today = get_class_summary_today(db_path=db_path)
-    active_profile = get_active_model_profile(config)
+    active_profile = get_active_mode_profile(config)
     return render_template(
         "dashboard.html",
         running=worker.is_running(),
@@ -57,9 +70,12 @@ def index():
         recent_events=recent_events,
         event_count_today=event_count_today,
         class_summary_today=class_summary_today,
-        active_model=config.get("active_model"),
+        active_mode=config.get("active_mode"),
         active_profile=active_profile,
-        models=config.get("models", {}),
+        modes=config.get("modes", {}),
+        source=config.get("source", {}),
+        preview_fps=config.get("preview_fps", {}),
+        video_files=_video_files(),
         model_switch_error=worker.get_status().get("model_switch_error"),
     )
 
@@ -73,7 +89,6 @@ def video_feed():
             if frame is None:
                 time.sleep(0.05)
                 continue
-
             yield (
                 b"--frame\r\n"
                 b"Content-Type: image/jpeg\r\n"
@@ -82,23 +97,39 @@ def video_feed():
                 + b"\r\n"
             )
 
-    return Response(
-        generate(),
-        mimetype="multipart/x-mixed-replace; boundary=frame",
-    )
+    return Response(generate(), mimetype="multipart/x-mixed-replace; boundary=frame")
+
+
+@app.route("/latest_frame.jpg")
+def latest_frame():
+    frame = worker.get_latest_jpeg()
+    if not frame:
+        return Response(status=204)
+    response = Response(frame, mimetype="image/jpeg")
+    response.headers["Cache-Control"] = "no-store, max-age=0"
+    return response
 
 
 @app.route("/start", methods=["GET", "POST"])
 def start():
     reload_runtime_config()
     worker.start()
+    if request.is_json:
+        return jsonify(worker.get_status())
     return redirect(url_for("index"))
 
 
 @app.route("/stop", methods=["GET", "POST"])
 def stop():
     worker.stop()
+    if request.is_json:
+        return jsonify(worker.get_status())
     return redirect(url_for("index"))
+
+
+@app.route("/api/modes")
+def api_modes():
+    return jsonify({"active_mode": config.get("active_mode"), "modes": config.get("modes", {})})
 
 
 @app.route("/models")
@@ -108,44 +139,32 @@ def models_page():
 
 @app.route("/api/models")
 def api_models():
-    return jsonify(
-        {
-            "active_model": config.get("active_model"),
-            "models": config.get("models", {}),
-        }
-    )
+    return api_modes()
 
 
+@app.route("/modes/switch", methods=["POST"])
 @app.route("/models/switch", methods=["POST"])
-def switch_model():
-    requested_model_id = request.form.get("model_id")
+def switch_mode():
+    requested_mode_id = request.form.get("mode_id") or request.form.get("model_id")
     if request.is_json:
         payload = request.get_json(silent=True) or {}
-        requested_model_id = payload.get("model_id", requested_model_id)
+        requested_mode_id = payload.get("mode_id") or payload.get("model_id") or requested_mode_id
 
     with model_switch_lock:
         try:
             current_config = load_config(CONFIG_PATH)
-            models = current_config.get("models", {})
-            if requested_model_id not in models:
-                raise ValueError(f"Unknown model_id: {requested_model_id}")
-
-            ok, error = validate_model_profile(
-                models[requested_model_id],
-                model_id=requested_model_id,
-                check_files=True,
-            )
+            modes = current_config.get("modes", {})
+            if requested_mode_id not in modes:
+                raise ValueError(f"Unknown mode_id: {requested_mode_id}")
+            ok, error = validate_mode_profile(modes[requested_mode_id], mode_id=requested_mode_id, check_files=True)
             if not ok:
                 raise ValueError(error)
-
             was_running = worker.is_running()
             if was_running:
                 worker.stop()
-
-            updated_config = set_active_model(current_config, requested_model_id)
+            updated_config = set_active_mode(current_config, requested_mode_id)
             save_config(updated_config, CONFIG_PATH)
             reload_runtime_config()
-
             if was_running:
                 worker.start()
             worker.set_model_switch_error(None)
@@ -156,8 +175,97 @@ def switch_model():
             return redirect(url_for("index"))
 
     if request.is_json:
-        return jsonify({"ok": True, "active_model": requested_model_id})
+        return jsonify({"ok": True, "active_mode": requested_mode_id})
     return redirect(url_for("index"))
+
+
+@app.route("/source", methods=["POST"])
+def update_source():
+    payload = request.get_json(silent=True) if request.is_json else request.form
+    source_type = payload.get("source_type") or payload.get("type")
+    rtsp_url = payload.get("rtsp_url")
+    video_path = payload.get("video_path")
+    try:
+        was_running = worker.is_running()
+        if was_running:
+            worker.stop()
+        updated_config = set_source(
+            load_config(CONFIG_PATH),
+            source_type=source_type,
+            rtsp_url=rtsp_url,
+            video_path=video_path,
+            camera_id=payload.get("camera_id"),
+            camera_width=payload.get("camera_width"),
+            camera_height=payload.get("camera_height"),
+            camera_framerate=payload.get("camera_framerate"),
+            rtsp_latency=payload.get("rtsp_latency"),
+        )
+        save_config(updated_config, CONFIG_PATH)
+        reload_runtime_config()
+        if was_running:
+            worker.start()
+    except Exception as exc:
+        if request.is_json:
+            return jsonify({"ok": False, "error": str(exc)}), 400
+    if request.is_json:
+        return jsonify({"ok": True, "source": config.get("source")})
+    return redirect(url_for("index"))
+
+
+@app.route("/settings/preview", methods=["POST"])
+def update_preview_settings():
+    payload = request.get_json(silent=True) if request.is_json else request.form
+    try:
+        updated_config = set_preview_fps(
+            load_config(CONFIG_PATH),
+            video=payload.get("preview_fps_video"),
+            rtsp=payload.get("preview_fps_rtsp"),
+            heavy=payload.get("preview_fps_heavy"),
+        )
+        save_config(updated_config, CONFIG_PATH)
+        reload_runtime_config()
+    except Exception as exc:
+        if request.is_json:
+            return jsonify({"ok": False, "error": str(exc)}), 400
+    if request.is_json:
+        return jsonify({"ok": True, "preview_fps": config.get("preview_fps", {})})
+    return redirect(url_for("index"))
+
+
+@app.route("/api/source/config")
+def api_source_config():
+    return jsonify({"source": config.get("source", {}), "video_files": _video_files()})
+
+
+@app.route("/upload", methods=["POST"])
+def upload_video():
+    file = request.files.get("video")
+    if not file or not file.filename:
+        return redirect(url_for("index"))
+    filename = secure_filename(file.filename)
+    if not filename:
+        return redirect(url_for("index"))
+    upload_dir = BASE_DIR / config.get("upload_dir", "static/uploads/videos")
+    upload_dir.mkdir(parents=True, exist_ok=True)
+    target = upload_dir / filename
+    file.save(target)
+    relative = target.relative_to(BASE_DIR).as_posix()
+    updated_config = set_source(load_config(CONFIG_PATH), "video", video_path=relative)
+    save_config(updated_config, CONFIG_PATH)
+    reload_runtime_config()
+    return redirect(url_for("index"))
+
+
+@app.route("/api/rtsp/scan", methods=["GET", "POST"])
+def api_rtsp_scan():
+    payload = request.get_json(silent=True) if request.is_json else request.values
+    subnet = payload.get("subnet") or config.get("rtsp_scan_subnet") or None
+    timeout = payload.get("timeout") or 8
+    try:
+        result = scan_rtsp_hosts(subnet=subnet, timeout=int(timeout))
+        return jsonify({"ok": True, **result})
+    except Exception as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 500
 
 
 @app.route("/api/events")
@@ -174,6 +282,18 @@ def api_events():
             "class_summary_today": get_class_summary_today(db_path=db_path),
         }
     )
+
+
+@app.route("/api/events/clear", methods=["POST", "DELETE"])
+def api_events_clear():
+    deleted = clear_detection_events(db_path=db_path)
+    return jsonify({
+        "ok": True,
+        "deleted": deleted,
+        "events": [],
+        "event_count_today": 0,
+        "class_summary_today": [],
+    })
 
 
 @app.route("/status")

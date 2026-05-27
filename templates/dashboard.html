@@ -1,945 +1,544 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-Hant">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>IQ-9075 RTSP AI Detection Dashboard</title>
+  <title>RTSP AI Dashboard</title>
   <style>
     :root {
       color-scheme: light;
-      font-family: Arial, Helvetica, sans-serif;
-      background: #f4f6f8;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #f3f5f7;
       color: #17202a;
+      --card: #ffffff;
+      --line: #dbe1e8;
+      --muted: #657386;
+      --text: #17202a;
+      --accent: #0f766e;
+      --accent-soft: #e6f4f1;
+      --danger: #b4232f;
+      --shadow: 0 12px 30px rgba(20, 31, 43, .08);
     }
-
-    body {
-      margin: 0;
-    }
-
-    main {
-      max-width: 1100px;
-      margin: 0 auto;
-      padding: 28px 20px 40px;
-    }
-
-    h1 {
-      margin: 0 0 18px;
-      font-size: 28px;
-      font-weight: 700;
-    }
-
-    .toolbar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 12px;
-      margin-bottom: 20px;
-      padding: 14px;
-      background: #ffffff;
-      border: 1px solid #d7dee6;
-      border-radius: 8px;
-    }
-
-    .status {
-      margin-right: auto;
-      font-weight: 700;
-    }
-
-    .status span {
-      display: inline-block;
-      margin-left: 8px;
-      padding: 4px 10px;
-      border-radius: 999px;
-      font-size: 14px;
-    }
-
-    .running {
-      background: #d8f3dc;
-      color: #1b5e20;
-    }
-
-    .stopped {
-      background: #f8d7da;
-      color: #842029;
-    }
-
-    button {
-      min-width: 126px;
-      min-height: 38px;
-      border: 1px solid #1f4e79;
-      border-radius: 6px;
-      background: #245f92;
-      color: #ffffff;
-      font-size: 15px;
-      cursor: pointer;
-    }
-
-    button.secondary {
-      border-color: #7d1f2a;
-      background: #a12a38;
-    }
-
-    .diagnostics {
-      margin-bottom: 20px;
-      background: #ffffff;
-      border: 1px solid #d7dee6;
-      border-radius: 8px;
-      padding: 14px;
-    }
-
-    .diagnostics h2,
-    .model-profile h2,
-    .event-summary h2,
-    .events h2,
-    .metadata-debug h2,
-    .live-view h2 {
-      margin: 0 0 12px;
-      font-size: 20px;
-    }
-
-    .status-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-      gap: 10px 16px;
-      margin: 0;
-    }
-
-    .status-grid div {
-      min-width: 0;
-    }
-
-    .status-grid dt {
-      margin: 0 0 4px;
-      color: #52616f;
-      font-size: 13px;
-      font-weight: 700;
-    }
-
-    .status-grid dd {
-      margin: 0;
-      overflow-wrap: anywhere;
-      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
-      font-size: 14px;
-    }
-
-    .model-profile,
-    .event-summary,
-    .events,
-    .metadata-debug,
-    .live-view {
-      margin-bottom: 20px;
-      background: #ffffff;
-      border: 1px solid #d7dee6;
-      border-radius: 8px;
-      padding: 14px;
-    }
-
-    .model-form {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: end;
-      gap: 12px;
-      margin-top: 14px;
-    }
-
-    .model-form label {
-      display: grid;
-      gap: 5px;
-      color: #52616f;
-      font-size: 13px;
-      font-weight: 700;
-    }
-
-    select {
-      min-width: 260px;
-      min-height: 38px;
-      border: 1px solid #9aa7b4;
-      border-radius: 6px;
-      background: #ffffff;
-      color: #17202a;
-      font-size: 15px;
-    }
-
-    .model-note {
-      margin: 10px 0 0;
-      color: #52616f;
-      font-size: 13px;
-    }
-
-    .switch-progress {
-      display: none;
-      margin-top: 12px;
-    }
-
-    .switch-progress.active {
-      display: block;
-    }
-
-    .progress-track {
-      height: 8px;
-      overflow: hidden;
-      background: #d7dee6;
-      border-radius: 999px;
-    }
-
-    .progress-bar {
-      width: 40%;
-      height: 100%;
-      background: #245f92;
-      border-radius: inherit;
-      animation: progress-slide 1.1s linear infinite;
-    }
-
-    .switch-message {
-      margin-top: 6px;
-      color: #52616f;
-      font-size: 13px;
-    }
-
-    @keyframes progress-slide {
-      0% { transform: translateX(-120%); }
-      100% { transform: translateX(260%); }
-    }
-
-    .class-summary {
-      margin: 8px 0 0;
-      padding-left: 18px;
-    }
-
-    .events-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 12px;
-    }
-
-    .events-header h2 {
-      margin: 0;
-    }
-
-    .toggle-button {
-      min-width: 0;
-      min-height: 34px;
-      padding: 0 12px;
-      border-color: #52616f;
-      background: #ffffff;
-      color: #17202a;
-      font-size: 14px;
-    }
-
-    .events-body-collapsed {
-      display: none;
-    }
-
-    .table-wrap {
-      overflow-x: auto;
-    }
-
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 14px;
-    }
-
-    th,
-    td {
-      padding: 8px 10px;
-      border-bottom: 1px solid #d7dee6;
-      text-align: left;
-      vertical-align: top;
-    }
-
-    th {
-      color: #52616f;
-      font-size: 13px;
-      font-weight: 700;
-    }
-
-    .snapshot-thumb {
-      cursor: zoom-in;
-    }
-
-    .snapshot-modal {
-      position: fixed;
-      inset: 0;
-      z-index: 1000;
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 24px;
-      background: rgba(17, 24, 32, 0.86);
-    }
-
-    .snapshot-modal.active {
-      display: flex;
-    }
-
-    .snapshot-modal img {
-      width: auto;
-      max-width: min(96vw, 1400px);
-      max-height: 92vh;
-      border: 1px solid #f4f6f8;
-      background: #111820;
-    }
-
-    .live-frame {
-      position: relative;
-      width: 100%;
-      max-width: 960px;
-      background: #111820;
-    }
-
-    .live-frame img {
-      max-width: none;
-    }
-
-    .detection-overlay {
-      position: absolute;
-      inset: 0;
-      pointer-events: none;
-    }
-
-    .detection-box {
-      position: absolute;
-      border: 3px solid #ff2f92;
-      box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.75), 0 0 12px rgba(255, 47, 146, 0.45);
-    }
-
-    .detection-label {
-      position: absolute;
-      left: -3px;
-      top: -28px;
-      max-width: 220px;
-      padding: 3px 7px;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      background: #ff2f92;
-      color: #ffffff;
-      font-size: 13px;
-      font-weight: 700;
-      line-height: 1.2;
-    }
-
-    .snapshot-thumb {
-      width: 160px;
-      max-width: 160px;
-      height: auto;
-      background: #111820;
-      border: 1px solid #c8d0d8;
-    }
-
-    .empty-row {
-      color: #52616f;
-    }
-
-    pre {
-      min-height: 120px;
-      max-height: 320px;
-      margin: 12px 0 0;
-      padding: 12px;
-      overflow: auto;
-      white-space: pre-wrap;
-      overflow-wrap: anywhere;
-      background: #111820;
-      color: #f4f6f8;
-      border-radius: 6px;
-      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
-      font-size: 13px;
-      line-height: 1.45;
-    }
-
-    img {
-      display: block;
-      width: 100%;
-      max-width: 960px;
-      height: auto;
-      background: #111820;
-      border: 1px solid #c8d0d8;
-    }
-
-    .error {
-      margin: 0 0 16px;
-      padding: 10px 12px;
-      border: 1px solid #e0a2a8;
-      border-radius: 6px;
-      background: #fff1f2;
-      color: #842029;
-      font-size: 14px;
-    }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    button, input, select { font: inherit; }
+    .page { max-width: 1440px; margin: 0 auto; padding: 18px; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+    .title h1 { margin: 0; font-size: 24px; letter-spacing: 0; }
+    .title p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .btn { min-height: 38px; border: 1px solid #0d5f59; border-radius: 8px; background: var(--accent); color: #fff; padding: 0 14px; font-weight: 750; cursor: pointer; white-space: nowrap; }
+    .btn.secondary { background: #fff; color: var(--text); border-color: #c6d0db; }
+    .btn.danger { background: var(--danger); border-color: #931b25; }
+    .btn.icon { min-width: 38px; padding: 0 10px; }
+    .pill { display: inline-flex; align-items: center; min-height: 28px; border-radius: 999px; padding: 0 10px; font-size: 12px; font-weight: 800; background: #e8edf2; color: #415164; }
+    .pill.running { color: #075e3c; background: #dff3e9; }
+    .pill.stopped { color: #8a1f2b; background: #f8dfe3; }
+    .grid { display: grid; grid-template-columns: minmax(360px, 430px) minmax(0, 1fr); gap: 16px; align-items: start; }
+    .stack { display: grid; gap: 16px; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 16px; box-shadow: var(--shadow); }
+    .card h2 { margin: 0 0 12px; font-size: 14px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+    .mode-list { display: grid; gap: 8px; }
+    .mode-card { display: grid; grid-template-columns: 18px 1fr; gap: 10px; border: 1px solid var(--line); border-radius: 8px; padding: 10px; cursor: pointer; background: #fff; }
+    .mode-card:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+    .mode-card strong { display: block; font-size: 14px; }
+    .mode-card span { display: block; margin-top: 3px; color: var(--muted); font-size: 12px; line-height: 1.35; overflow-wrap: anywhere; }
+    .source-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+    .source-tab { min-height: 42px; border: 1px solid var(--line); background: #fff; border-radius: 8px; cursor: pointer; font-weight: 800; color: #334155; }
+    .source-tab.active { border-color: var(--accent); background: var(--accent-soft); color: #075e66; }
+    .source-panel { display: none; }
+    .source-panel.active { display: block; }
+    label { display: block; margin: 10px 0 5px; color: var(--muted); font-size: 12px; font-weight: 800; }
+    input[type="text"], input[type="number"], input[type="file"], select { width: 100%; min-height: 38px; border: 1px solid #c9d2dc; border-radius: 8px; background: #fff; color: var(--text); padding: 8px 10px; }
+    .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .viewer-card { padding: 0; overflow: hidden; }
+    .viewer-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+    .viewer-head h2 { margin: 0; font-size: 14px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+    .viewer { height: min(42vh, 430px); min-height: 280px; background: #111820; display: grid; place-items: center; padding: 10px; overflow: hidden; }
+    .preview-frame { position: relative; width: 100%; max-width: 100%; aspect-ratio: 16 / 9; display: block; overflow: hidden; background: #0b1118; }
+    .preview-frame img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; display: block; }
+    .parallel-labels { position: absolute; inset: 0; display: none; pointer-events: none; }
+    body.parallel-mode .parallel-labels { display: block; }
+    .parallel-label { position: absolute; z-index: 2; min-width: 112px; max-width: calc(50% - 18px); padding: 5px 9px; border: 1px solid rgba(255,255,255,.28); border-radius: 7px; background: rgba(9, 14, 20, .78); color: #fff; font-size: 12px; font-weight: 850; line-height: 1.2; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 8px 18px rgba(0,0,0,.28); }
+    .parallel-label.tl { top: 10px; left: 10px; }
+    .parallel-label.tr { top: 10px; left: calc(50% + 10px); }
+    .parallel-label.bl { top: calc(50% + 10px); left: 10px; }
+    .parallel-label.br { top: calc(50% + 10px); left: calc(50% + 10px); }
+    .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; }
+    .metric { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 13px; }
+    .metric small { display: block; color: var(--muted); font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; }
+    .metric strong { display: block; margin-top: 6px; font-size: 20px; overflow-wrap: anywhere; }
+    .debug-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+    .debug-head h2 { margin: 0; }
+    .debug-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .copy-state { align-self: center; color: var(--muted); font-size: 12px; font-weight: 800; }
+    .debug-grid { display: grid; grid-template-columns: repeat(4, minmax(130px, 1fr)); gap: 10px; margin-bottom: 12px; }
+    .debug-item { border: 1px solid var(--line); border-radius: 8px; padding: 10px; background: #fbfcfd; min-width: 0; }
+    .debug-item small { display: block; color: var(--muted); font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; }
+    .debug-item strong { display: block; margin-top: 5px; font-size: 14px; overflow-wrap: anywhere; }
+    .debug-block { margin-top: 12px; }
+    .debug-pre { max-height: 320px; }
+    .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, .75fr); gap: 16px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    th { color: var(--muted); font-size: 12px; }
+    pre { max-height: 240px; overflow: auto; margin: 0; background: #101820; color: #d8e3ef; border-radius: 8px; padding: 12px; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .scan-results { display: grid; gap: 8px; margin-top: 10px; }
+    .candidate { width: 100%; text-align: left; border: 1px solid var(--line); background: white; border-radius: 8px; padding: 8px 10px; cursor: pointer; overflow-wrap: anywhere; }
+    .notice { margin-top: 10px; color: var(--danger); font-size: 13px; overflow-wrap: anywhere; }
+    .snapshot { width: 74px; max-height: 48px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); }
+    dialog { width: min(96vw, 1600px); max-width: 96vw; max-height: 96dvh; border: 0; padding: 0; border-radius: 8px; background: #111820; box-shadow: 0 26px 70px rgba(0,0,0,.35); }
+    dialog::backdrop { background: rgba(15, 23, 42, .72); }
+    .modal-head { display: flex; justify-content: flex-end; padding: 10px; background: #0d141c; }
+    .modal-viewer { height: calc(96dvh - 58px); display: grid; place-items: center; padding: 10px; overflow: hidden; }
+    .modal-viewer .preview-frame { max-width: 100%; max-height: 100%; }
+    @media (max-width: 1040px) { .grid, .split { grid-template-columns: 1fr; } .metrics { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 620px) { .page { padding: 12px; } .topbar, .actions { align-items: stretch; } .topbar { display: grid; } .actions form, .actions .btn { width: 100%; } .metrics, .two { grid-template-columns: 1fr; } .debug-grid { grid-template-columns: 1fr; } .source-tabs { grid-template-columns: 1fr; } }
   </style>
 </head>
-<body>
-  <main>
-    <h1>IQ-9075 RTSP AI Detection Dashboard</h1>
-
-    {% if last_error %}
-    <p class="error">Last pipeline error: {{ last_error }}</p>
-    {% endif %}
-
-    <section class="toolbar" aria-label="Pipeline controls">
-      <div class="status">
-        Pipeline Status:
-        {% if running %}
-        <span id="running-status" class="running">Running</span>
-        {% else %}
-        <span id="running-status" class="stopped">Stopped</span>
-        {% endif %}
+<body class="{% if active_mode == 'PARALLEL' %}parallel-mode{% endif %}">
+  <div class="page" data-preview-fps='{{ preview_fps|tojson }}'>
+    <header class="topbar">
+      <div class="title">
+        <h1 data-i18n="appTitle">RTSP AI Dashboard</h1>
+        <p data-i18n="appSubtitle">Qualcomm IM SDK video analytics workspace</p>
       </div>
+      <div class="actions">
+        <span id="run-pill" class="pill {{ 'running' if running else 'stopped' }}" data-i18n-state="{{ 'running' if running else 'stopped' }}">{{ 'RUNNING' if running else 'STOPPED' }}</span>
+        <button class="btn secondary" id="lang-btn" type="button">EN</button>
+        <form method="post" action="{{ url_for('start') }}"><button class="btn" type="submit" data-i18n="start">Start</button></form>
+        <form method="post" action="{{ url_for('stop') }}"><button class="btn danger" type="submit" data-i18n="stop">Stop</button></form>
+      </div>
+    </header>
 
-      <form action="{{ url_for('start') }}" method="post">
-        <button type="submit">Start Pipeline</button>
-      </form>
-
-      <form action="{{ url_for('stop') }}" method="post">
-        <button class="secondary" type="submit">Stop Pipeline</button>
-      </form>
-    </section>
-
-    <section class="diagnostics" aria-label="Pipeline diagnostics">
-      <h2>Pipeline Status</h2>
-      <dl class="status-grid">
-        <div>
-          <dt>Pipeline Status</dt>
-          <dd id="pipeline-state">Loading</dd>
-        </div>
-        <div>
-          <dt>Frame Count</dt>
-          <dd id="frame-count">0</dd>
-        </div>
-        <div>
-          <dt>Latest Frame Size</dt>
-          <dd id="latest-frame-size">0</dd>
-        </div>
-        <div>
-          <dt>Last Frame Time</dt>
-          <dd id="last-frame-time">None</dd>
-        </div>
-        <div>
-          <dt>Last Error Message</dt>
-          <dd id="last-error-message">None</dd>
-        </div>
-      </dl>
-    </section>
-
-    <section class="model-profile" aria-label="Model profile">
-      <h2>Model Profile</h2>
-      <dl class="status-grid">
-        <div>
-          <dt>Active Model ID</dt>
-          <dd id="active-model-id">{{ active_model }}</dd>
-        </div>
-        <div>
-          <dt>Active Model Name</dt>
-          <dd id="active-model-name">{{ active_profile.display_name }}</dd>
-        </div>
-        <div>
-          <dt>Model Path</dt>
-          <dd id="model-path">{{ active_profile.model_path }}</dd>
-        </div>
-        <div>
-          <dt>Label Path</dt>
-          <dd id="label-path">{{ active_profile.label_path }}</dd>
-        </div>
-        <div>
-          <dt>Detection Module</dt>
-          <dd id="detection-module">{{ active_profile.detection_module }}</dd>
-        </div>
-        <div>
-          <dt>Confidence Threshold</dt>
-          <dd id="confidence-threshold">{{ active_profile.confidence_threshold }}</dd>
-        </div>
-        <div>
-          <dt>Model Switch Error</dt>
-          <dd id="model-switch-error">{{ model_switch_error or "None" }}</dd>
-        </div>
-      </dl>
-      <form id="model-switch-form" class="model-form" action="{{ url_for('switch_model') }}" method="post">
-        <label>
-          Model
-          <select id="model-select" name="model_id">
-            {% for model_id, profile in models.items() %}
-            <option value="{{ model_id }}" {% if model_id == active_model %}selected{% endif %}>{{ profile.display_name }}</option>
+    <div class="grid">
+      <div class="stack">
+        <section class="card">
+          <h2 data-i18n="mode">Mode</h2>
+          <form method="post" action="{{ url_for('switch_mode') }}" class="mode-list">
+            {% for mode_id, mode in modes.items() %}
+            <label class="mode-card">
+              <input type="radio" name="mode_id" value="{{ mode_id }}" {% if active_mode == mode_id %}checked{% endif %} onchange="this.form.submit()">
+              <span>
+                <strong data-zh="{{ mode.display_name_zh or mode.display_name }}" data-en="{{ mode.display_name }}">{{ mode.display_name_zh or mode.display_name }}</strong>
+                <span data-zh="{{ mode.description_zh or mode.description }}" data-en="{{ mode.description }}">{{ mode.description_zh or mode.description }}</span>
+              </span>
+            </label>
             {% endfor %}
-          </select>
-        </label>
-        <button id="model-switch-button" type="submit">Switch Model</button>
-      </form>
-      <div id="model-switch-progress" class="switch-progress" aria-live="polite">
-        <div class="progress-track"><div class="progress-bar"></div></div>
-        <div id="model-switch-message" class="switch-message">Restarting GStreamer pipeline...</div>
+          </form>
+        </section>
+
+        <section class="card">
+          <h2 data-i18n="source">Source</h2>
+          <div class="source-tabs">
+            <button class="source-tab" type="button" data-source="rtsp">RTSP</button>
+            <button class="source-tab" type="button" data-source="video" data-i18n="video">Video</button>
+            <button class="source-tab" type="button" data-source="camera" data-i18n="camera">Camera</button>
+          </div>
+          <form method="post" action="{{ url_for('update_source') }}">
+            <input id="source_type" name="source_type" type="hidden" value="{{ source.type }}">
+            <div id="panel-rtsp" class="source-panel">
+              <label for="rtsp_url" data-i18n="rtspUrl">RTSP URL</label>
+              <input id="rtsp_url" name="rtsp_url" type="text" value="{{ source.rtsp_url or '' }}">
+              <label for="rtsp_latency" data-i18n="latency">Latency ms</label>
+              <input id="rtsp_latency" name="rtsp_latency" type="number" min="0" value="{{ source.rtsp_latency or 100 }}">
+            </div>
+            <div id="panel-video" class="source-panel">
+              <label for="video_path" data-i18n="videoFile">Video file</label>
+              <select id="video_path" name="video_path">
+                <option value="" data-i18n="selectVideo">Select video</option>
+                {% for video in video_files %}<option value="{{ video }}" {% if source.video_path == video %}selected{% endif %}>{{ video.split('/')[-1] }}</option>{% endfor %}
+              </select>
+            </div>
+            <div id="panel-camera" class="source-panel">
+              <div class="two">
+                <div><label for="camera_id" data-i18n="cameraId">Camera ID</label><input id="camera_id" name="camera_id" type="number" min="0" value="{{ source.camera_id or 0 }}"></div>
+                <div><label for="camera_framerate" data-i18n="framerate">Framerate</label><input id="camera_framerate" name="camera_framerate" type="text" value="{{ source.camera_framerate or '30/1' }}"></div>
+              </div>
+              <div class="two">
+                <div><label for="camera_width" data-i18n="width">Width</label><input id="camera_width" name="camera_width" type="number" min="1" value="{{ source.camera_width or 1280 }}"></div>
+                <div><label for="camera_height" data-i18n="height">Height</label><input id="camera_height" name="camera_height" type="number" min="1" value="{{ source.camera_height or 720 }}"></div>
+              </div>
+            </div>
+            <div style="height:12px"></div>
+            <button class="btn secondary" type="submit" data-i18n="applySource">Apply Source</button>
+          </form>
+          <form method="post" action="{{ url_for('upload_video') }}" enctype="multipart/form-data" style="margin-top:12px">
+            <label for="video-upload" data-i18n="uploadVideo">Upload video</label>
+            <input id="video-upload" name="video" type="file" accept="video/*,.h264">
+            <div style="height:10px"></div>
+            <button class="btn secondary" type="submit" data-i18n="upload">Upload</button>
+          </form>
+          <div style="height:14px"></div>
+          <h2 data-i18n="rtspScan">RTSP Scan</h2>
+          <div class="two">
+            <input id="scan-subnet" type="text" placeholder="192.168.7.0/24">
+            <button id="scan-btn" class="btn secondary" type="button" data-i18n="scan">Scan</button>
+          </div>
+          <div id="scan-results" class="scan-results"></div>
+          {% if last_error or model_switch_error %}<div class="notice">{{ last_error or model_switch_error }}</div>{% endif %}
+        </section>
+
+        <section class="card">
+          <h2 data-i18n="previewSettings">Web Preview FPS</h2>
+          <form method="post" action="{{ url_for('update_preview_settings') }}">
+            <div class="two">
+              <div><label for="preview_fps_video" data-i18n="videoPreviewFps">Video FPS</label><input id="preview_fps_video" name="preview_fps_video" type="number" min="1" max="30" step="1" value="{{ preview_fps.video or 20 }}"></div>
+              <div><label for="preview_fps_rtsp" data-i18n="rtspPreviewFps">RTSP FPS</label><input id="preview_fps_rtsp" name="preview_fps_rtsp" type="number" min="1" max="30" step="1" value="{{ preview_fps.rtsp or 12 }}"></div>
+            </div>
+            <label for="preview_fps_heavy" data-i18n="heavyPreviewFps">Heavy Mode FPS</label>
+            <input id="preview_fps_heavy" name="preview_fps_heavy" type="number" min="1" max="30" step="1" value="{{ preview_fps.heavy or 5 }}">
+            <div style="height:12px"></div>
+            <button class="btn secondary" type="submit" data-i18n="applyPreview">Apply FPS</button>
+          </form>
+        </section>
       </div>
-      <p class="model-note">Switching model will restart the GStreamer pipeline.</p>
-    </section>
 
-    <section class="event-summary" aria-label="Detection summary">
-      <h2>Detection Summary</h2>
-      <dl class="status-grid">
-        <div>
-          <dt>Today Event Count</dt>
-          <dd id="event-count-today">{{ event_count_today }}</dd>
-        </div>
-        <div>
-          <dt>Class Summary Today</dt>
-          <dd>
-            <ul id="class-summary-today" class="class-summary">
-              {% for item in class_summary_today %}
-              <li>{{ item.class_name }}: {{ item.count }}</li>
-              {% else %}
-              <li>None</li>
-              {% endfor %}
-            </ul>
-          </dd>
-        </div>
-      </dl>
-    </section>
+      <div class="stack">
+        <section class="card viewer-card">
+          <div class="viewer-head">
+            <h2 data-i18n="liveView">Live View</h2>
+            <button id="expand-btn" class="btn secondary icon" type="button" title="Expand">⛶</button>
+          </div>
+          <div class="viewer"><div class="preview-frame"><img id="live-img" src="{{ url_for('latest_frame') }}?t={{ range(1, 999999999)|random }}" alt="live stream"><div class="parallel-labels" aria-hidden="true"><span class="parallel-label tl" data-i18n="parallelObject">Object Detection</span><span class="parallel-label tr" data-i18n="parallelClassification">Classification</span><span class="parallel-label bl" data-i18n="parallelPose">Pose Detection</span><span class="parallel-label br" data-i18n="parallelSegmentation">Segmentation</span></div></div></div>
+        </section>
 
-    <section class="events" aria-label="Recent detection events">
-      <div class="events-header">
-        <h2>Recent Detection Events</h2>
-        <button id="events-toggle" class="toggle-button" type="button" aria-expanded="false" aria-controls="events-content">Show</button>
+        <section class="metrics">
+          <div class="metric"><small data-i18n="pipeline">Pipeline</small><strong id="pipeline-state">-</strong></div>
+          <div class="metric"><small data-i18n="frames">Frames</small><strong id="frame-count">0</strong></div>
+          <div class="metric"><small data-i18n="previewFps">Preview FPS</small><strong id="preview-fps">0</strong></div>
+          <div class="metric"><small data-i18n="metadata">Metadata</small><strong id="metadata-count">0</strong></div>
+          <div class="metric"><small data-i18n="eventsToday">Events Today</small><strong id="event-count">{{ event_count_today }}</strong></div>
+        </section>
+
+        <section class="card debug-card">
+          <div class="debug-head">
+            <h2 data-i18n="debug">Debug</h2>
+            <div class="debug-actions">
+              <button id="refresh-debug" class="btn secondary" type="button" data-i18n="refresh">Refresh</button>
+              <button id="copy-debug" class="btn secondary" type="button" data-i18n="copyDebug">Copy Debug</button>
+              <span id="copy-debug-state" class="copy-state" aria-live="polite"></span>
+            </div>
+          </div>
+          <div class="debug-grid">
+            <div class="debug-item"><small data-i18n="activeMode">Mode</small><strong id="debug-mode">-</strong></div>
+            <div class="debug-item"><small data-i18n="pipeline">Pipeline</small><strong id="debug-state">-</strong></div>
+            <div class="debug-item"><small data-i18n="frameAge">Frame age</small><strong id="debug-frame-age">-</strong></div>
+            <div class="debug-item"><small data-i18n="lastFrame">Last frame</small><strong id="debug-last-frame">-</strong></div>
+            <div class="debug-item"><small data-i18n="frameSize">Frame bytes</small><strong id="debug-frame-size">-</strong></div>
+            <div class="debug-item"><small data-i18n="previewFps">Preview FPS</small><strong id="debug-preview-fps">-</strong></div>
+            <div class="debug-item"><small data-i18n="busType">Bus type</small><strong id="debug-bus-type">-</strong></div>
+            <div class="debug-item"><small data-i18n="busSource">Bus source</small><strong id="debug-bus-source">-</strong></div>
+            <div class="debug-item"><small data-i18n="error">Error</small><strong id="debug-error">-</strong></div>
+          </div>
+          <div class="debug-block"><label data-i18n="lastBus">Last bus message</label><pre id="debug-bus" class="debug-pre">{}</pre></div>
+          <div class="debug-block"><label data-i18n="pipelineLaunch">Pipeline launch</label><pre id="debug-pipeline" class="debug-pre"></pre></div>
+          <div class="debug-block"><label data-i18n="sourceConfig">Source config</label><pre id="debug-source" class="debug-pre"></pre></div>
+          <div class="debug-block"><label data-i18n="statusJson">Status JSON</label><pre id="debug-status" class="debug-pre">{}</pre></div>
+        </section>
+
+        <div class="split">
+          <section class="card">
+            <div class="debug-head">
+              <h2 data-i18n="events">Events</h2>
+              <button id="clear-events" class="btn secondary" type="button" data-i18n="clearEvents">Clear</button>
+            </div>
+            <table>
+              <thead><tr><th data-i18n="time">Time</th><th data-i18n="mode">Mode</th><th data-i18n="class">Class</th><th data-i18n="confidence">Confidence</th><th data-i18n="snapshot">Snapshot</th></tr></thead>
+              <tbody id="events-body">
+                {% for event in recent_events %}
+                <tr><td>{{ event.created_at }}</td><td>{{ event.mode_id or '-' }}</td><td>{{ event.class_name }}</td><td>{{ '%.2f'|format(event.confidence) if event.confidence is not none else '-' }}</td><td>{% if event.snapshot_path %}<img class="snapshot" src="/{{ event.snapshot_path }}">{% else %}-{% endif %}</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </section>
+          <section class="card">
+            <h2 data-i18n="metadata">Metadata</h2>
+            <pre id="metadata-json">{}</pre>
+          </section>
+        </div>
       </div>
-      <div id="events-content" class="table-wrap events-body-collapsed">
-        <table>
-          <thead>
-            <tr>
-              <th>Time</th>
-              <th>Class</th>
-              <th>Confidence</th>
-              <th>BBox</th>
-              <th>Snapshot</th>
-            </tr>
-          </thead>
-          <tbody id="events-body">
-            {% for event in recent_events %}
-            <tr>
-              <td>{{ event.timestamp }}</td>
-              <td>{{ event.class_name or "unknown" }}</td>
-              <td>{% if event.confidence is not none %}{{ "%.2f"|format(event.confidence) }}{% else %}None{% endif %}</td>
-              <td>{% if event.x is not none %}{{ event.x }}, {{ event.y }}, {{ event.width }}, {{ event.height }}{% else %}None{% endif %}</td>
-              <td>{% if event.snapshot_path %}<img class="snapshot-thumb" src="/{{ event.snapshot_path }}" width="160" alt="Snapshot for {{ event.class_name or 'unknown' }}">{% else %}None{% endif %}</td>
-            </tr>
-            {% else %}
-            <tr class="empty-row"><td colspan="5">No detection events yet</td></tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <section class="metadata-debug" aria-label="Detection metadata debug">
-      <h2>Metadata Debug</h2>
-      <dl class="status-grid">
-        <div>
-          <dt>Metadata Count</dt>
-          <dd id="metadata-count">0</dd>
-        </div>
-        <div>
-          <dt>Last Metadata Time</dt>
-          <dd id="last-metadata-time">None</dd>
-        </div>
-        <div>
-          <dt>Metadata Parse Error</dt>
-          <dd id="metadata-parse-error">None</dd>
-        </div>
-        <div>
-          <dt>Last Detection Summary</dt>
-          <dd id="last-detection-summary">None</dd>
-        </div>
-      </dl>
-      <pre id="latest-metadata-raw">None</pre>
-    </section>
-
-    <section class="live-view">
-      <h2>Live View</h2>
-      <div class="live-frame" id="live-frame">
-        <img id="live-image" src="{{ url_for('video_feed') }}" width="960" alt="Live detection stream">
-        <div id="detection-overlay" class="detection-overlay" aria-hidden="true"></div>
-      </div>
-    </section>
-  </main>
-
-  <div id="snapshot-modal" class="snapshot-modal" aria-hidden="true">
-    <img id="snapshot-modal-image" src="" alt="Expanded detection snapshot">
+    </div>
   </div>
 
+  <dialog id="viewer-dialog">
+    <div class="modal-head"><button id="close-dialog" class="btn secondary" type="button" data-i18n="close">Close</button></div>
+    <div class="modal-viewer"><div class="preview-frame"><img id="modal-img" src="" alt="large live stream"><div class="parallel-labels" aria-hidden="true"><span class="parallel-label tl" data-i18n="parallelObject">Object Detection</span><span class="parallel-label tr" data-i18n="parallelClassification">Classification</span><span class="parallel-label bl" data-i18n="parallelPose">Pose Detection</span><span class="parallel-label br" data-i18n="parallelSegmentation">Segmentation</span></div></div></div>
+  </dialog>
+
   <script>
-    const statusUrl = "{{ url_for('status') }}";
-    const eventsUrl = "{{ url_for('api_events') }}";
-    const runningStatus = document.getElementById("running-status");
-    const pipelineState = document.getElementById("pipeline-state");
-    const frameCount = document.getElementById("frame-count");
-    const latestFrameSize = document.getElementById("latest-frame-size");
-    const lastFrameTime = document.getElementById("last-frame-time");
-    const lastErrorMessage = document.getElementById("last-error-message");
-    const metadataCount = document.getElementById("metadata-count");
-    const lastMetadataTime = document.getElementById("last-metadata-time");
-    const metadataParseError = document.getElementById("metadata-parse-error");
-    const lastDetectionSummary = document.getElementById("last-detection-summary");
-    const latestMetadataRaw = document.getElementById("latest-metadata-raw");
-    const modelSwitchForm = document.getElementById("model-switch-form");
-    const modelSelect = document.getElementById("model-select");
-    const modelSwitchButton = document.getElementById("model-switch-button");
-    const modelSwitchProgress = document.getElementById("model-switch-progress");
-    const modelSwitchMessage = document.getElementById("model-switch-message");
-    const activeModelId = document.getElementById("active-model-id");
-    const activeModelName = document.getElementById("active-model-name");
-    const modelPath = document.getElementById("model-path");
-    const labelPath = document.getElementById("label-path");
-    const detectionModule = document.getElementById("detection-module");
-    const confidenceThreshold = document.getElementById("confidence-threshold");
-    const modelSwitchError = document.getElementById("model-switch-error");
-    const eventCountToday = document.getElementById("event-count-today");
-    const classSummaryToday = document.getElementById("class-summary-today");
-    const eventsBody = document.getElementById("events-body");
-    const snapshotModal = document.getElementById("snapshot-modal");
-    const snapshotModalImage = document.getElementById("snapshot-modal-image");
-    const eventsToggle = document.getElementById("events-toggle");
-    const eventsContent = document.getElementById("events-content");
-    const liveImage = document.getElementById("live-image");
-    const detectionOverlay = document.getElementById("detection-overlay");
-    const overlayHoldMs = 1500;
-    let heldDetections = [];
-    let heldDetectionTime = 0;
+    const i18n = {
+      zh: {appTitle:'RTSP AI 儀表板', appSubtitle:'Qualcomm IM SDK 影像分析工作台', start:'啟動', stop:'停止', mode:'功能模式', source:'來源', video:'影片', camera:'本地 Camera', rtspUrl:'RTSP URL', latency:'延遲 ms', videoFile:'影片檔案', selectVideo:'選擇影片', cameraId:'Camera ID', framerate:'幀率', width:'寬度', height:'高度', applySource:'套用來源', uploadVideo:'上傳影片', upload:'上傳', rtspScan:'RTSP 掃描', scan:'掃描', liveView:'即時畫面', pipeline:'Pipeline', frames:'畫面數', metadata:'Metadata', eventsToday:'今日事件', events:'事件', time:'時間', class:'類別', confidence:'信心值', snapshot:'截圖', close:'關閉', running:'運行中', stopped:'已停止', scanning:'掃描中...', noRtsp:'沒有找到 RTSP port', debug:'除錯', refresh:'重新整理', copyDebug:'複製 Debug', copied:'已複製', copyFailed:'無法自動複製，已選取文字', activeMode:'模式', frameAge:'畫面延遲', lastFrame:'最後畫面', frameSize:'畫面 bytes', busType:'Bus 類型', busSource:'Bus 來源', error:'錯誤', lastBus:'最後 bus 訊息', pipelineLaunch:'Pipeline 字串', sourceConfig:'來源設定', statusJson:'Status JSON', previewFps:'預覽 FPS', previewSettings:'Web 預覽 FPS', videoPreviewFps:'影片 FPS', rtspPreviewFps:'RTSP FPS', heavyPreviewFps:'重模式 FPS', applyPreview:'套用 FPS', parallelObject:'物件偵測', parallelClassification:'分類', parallelPose:'姿態偵測', parallelSegmentation:'語意分割', clearEvents:'清除', clearEventsFailed:'清除失敗', clearEventsConfirm:'確定要清除所有事件紀錄？'},
+      en: {appTitle:'RTSP AI Dashboard', appSubtitle:'Qualcomm IM SDK video analytics workspace', start:'Start', stop:'Stop', mode:'Mode', source:'Source', video:'Video', camera:'Local Camera', rtspUrl:'RTSP URL', latency:'Latency ms', videoFile:'Video file', selectVideo:'Select video', cameraId:'Camera ID', framerate:'Framerate', width:'Width', height:'Height', applySource:'Apply Source', uploadVideo:'Upload video', upload:'Upload', rtspScan:'RTSP Scan', scan:'Scan', liveView:'Live View', pipeline:'Pipeline', frames:'Frames', metadata:'Metadata', eventsToday:'Events Today', events:'Events', time:'Time', class:'Class', confidence:'Confidence', snapshot:'Snapshot', close:'Close', running:'RUNNING', stopped:'STOPPED', scanning:'Scanning...', noRtsp:'No open RTSP ports', debug:'Debug', refresh:'Refresh', copyDebug:'Copy Debug', copied:'Copied', copyFailed:'Auto copy failed; text selected', activeMode:'Mode', frameAge:'Frame age', lastFrame:'Last frame', frameSize:'Frame bytes', busType:'Bus type', busSource:'Bus source', error:'Error', lastBus:'Last bus message', pipelineLaunch:'Pipeline launch', sourceConfig:'Source config', statusJson:'Status JSON', previewFps:'Preview FPS', previewSettings:'Web Preview FPS', videoPreviewFps:'Video FPS', rtspPreviewFps:'RTSP FPS', heavyPreviewFps:'Heavy Mode FPS', applyPreview:'Apply FPS', parallelObject:'Object Detection', parallelClassification:'Classification', parallelPose:'Pose Detection', parallelSegmentation:'Segmentation', clearEvents:'Clear', clearEventsFailed:'Clear failed', clearEventsConfirm:'Clear all event records?'}
+    };
+    let lang = localStorage.getItem('lang') || 'zh';
+    const runPill = document.getElementById('run-pill');
+    let latestDebugPayload = {};
+    let lastEventsSignature = "";
+    const renderedPreviewFps = JSON.parse(document.querySelector(".page").dataset.previewFps || "{}");
+    let previewIntervalMs = 160;
+    let liveFrameTimer = null;
 
-    function setText(element, value) {
-      element.textContent = value === null || value === undefined || value === "" ? "None" : value;
+    function applyLang() {
+      document.documentElement.lang = lang === 'zh' ? 'zh-Hant' : 'en';
+      document.getElementById('lang-btn').textContent = lang === 'zh' ? 'EN' : '中';
+      document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = i18n[lang][el.dataset.i18n] || el.textContent; });
+      document.querySelectorAll('[data-zh][data-en]').forEach(el => { el.textContent = lang === 'zh' ? el.dataset.zh : el.dataset.en; });
+      updateRunPill(runPill.dataset.i18nState || 'stopped');
+    }
+    document.getElementById('lang-btn').addEventListener('click', () => { lang = lang === 'zh' ? 'en' : 'zh'; localStorage.setItem('lang', lang); applyLang(); });
+
+    const sourceType = document.getElementById('source_type');
+    function selectSource(type) {
+      sourceType.value = type;
+      document.querySelectorAll('.source-tab').forEach(btn => btn.classList.toggle('active', btn.dataset.source === type));
+      document.querySelectorAll('.source-panel').forEach(panel => panel.classList.toggle('active', panel.id === 'panel-' + type));
+    }
+    document.querySelectorAll('.source-tab').forEach(btn => btn.addEventListener('click', () => selectSource(btn.dataset.source)));
+    selectSource(['rtsp','video','camera'].includes(sourceType.value) ? sourceType.value : 'rtsp');
+
+    function updateRunPill(state) {
+      runPill.dataset.i18nState = state;
+      runPill.textContent = i18n[lang][state] || state;
+      runPill.className = 'pill ' + (state === 'running' ? 'running' : 'stopped');
     }
 
-    function setEventsExpanded(expanded) {
-      eventsToggle.setAttribute("aria-expanded", expanded ? "true" : "false");
-      eventsToggle.textContent = expanded ? "Hide" : "Show";
-      eventsContent.classList.toggle("events-body-collapsed", !expanded);
+    function fpsToInterval(fps, fallback) {
+      const value = Number(fps);
+      if (!Number.isFinite(value) || value <= 0) return fallback;
+      return Math.max(33, Math.round(1000 / value));
     }
-
-    function setModelSwitching(active, message) {
-      modelSelect.disabled = active;
-      modelSwitchButton.disabled = active;
-      modelSwitchButton.textContent = active ? "Switching..." : "Switch Model";
-      modelSwitchProgress.classList.toggle("active", active);
-      if (message) {
-        modelSwitchMessage.textContent = message;
-      }
-    }
-
-
-    function formatValue(value) {
-      return value === null || value === undefined || value === "" ? "None" : value;
-    }
-
-    function formatConfidence(value) {
-      return value === null || value === undefined ? "None" : Number(value).toFixed(2);
-    }
-
-    function formatBBox(event) {
-      if (event.x === null || event.x === undefined) {
-        return "None";
-      }
-      return `${event.x}, ${event.y}, ${event.width}, ${event.height}`;
-    }
-
-    function firstPresent(object, keys) {
-      for (const key of keys) {
-        if (object && object[key] !== undefined && object[key] !== null) {
-          return object[key];
-        }
-      }
-      return null;
-    }
-
-    function findDetectionList(value) {
-      if (Array.isArray(value)) {
-        if (value.every((item) => item && typeof item === "object" && !Array.isArray(item))) {
-          return value;
-        }
-        for (const item of value) {
-          const found = findDetectionList(item);
-          if (found) {
-            return found;
-          }
-        }
-        return null;
-      }
-      if (!value || typeof value !== "object") {
-        return null;
-      }
-      for (const key of ["object_detection", "objects", "detections", "results", "predictions"]) {
-        if (Array.isArray(value[key])) {
-          return value[key];
-        }
-      }
-      for (const itemKey in value) {
-        if (!Object.prototype.hasOwnProperty.call(value, itemKey)) {
-          continue;
-        }
-        const found = findDetectionList(value[itemKey]);
-        if (found) {
-          return found;
-        }
-      }
-      return null;
-    }
-
-    function normalizeBox(detection) {
-      const rawBox = detection.rectangle || detection.bbox || detection.box;
-      let x = null;
-      let y = null;
-      let width = null;
-      let height = null;
-      if (Array.isArray(rawBox) && rawBox.length >= 4) {
-        x = rawBox[0];
-        y = rawBox[1];
-        width = rawBox[2];
-        height = rawBox[3];
-      } else if (rawBox && typeof rawBox === "object") {
-        x = rawBox.x;
-        y = rawBox.y;
-        width = rawBox.width !== undefined && rawBox.width !== null ? rawBox.width : rawBox.w;
-        height = rawBox.height !== undefined && rawBox.height !== null ? rawBox.height : rawBox.h;
-      } else {
-        x = detection.x;
-        y = detection.y;
-        width = detection.width;
-        height = detection.height;
-      }
-      const values = [x, y, width, height].map(Number);
-      if (values.some((value) => Number.isNaN(value))) {
-        return null;
-      }
-      const normalized = values.every((value) => value >= 0 && value <= 1);
-      return {x: values[0], y: values[1], width: values[2], height: values[3], normalized};
-    }
-
-    function extractOverlayDetections(metadata) {
-      const list = findDetectionList(metadata);
-      if (!list) {
-        return [];
-      }
-      return list.map((detection) => {
-        const box = normalizeBox(detection);
-        if (!box) {
-          return null;
-        }
-        return {
-          className: firstPresent(detection, ["label", "class_name", "class", "name"]) || "unknown",
-          confidence: firstPresent(detection, ["confidence", "score", "probability"]),
-          box,
-        };
-      }).filter(Boolean).slice(0, 20);
-    }
-
-    function renderDetectionOverlay(detections) {
-      detectionOverlay.textContent = "";
-      const imageWidth = liveImage.clientWidth;
-      const imageHeight = liveImage.clientHeight;
-      const naturalWidth = liveImage.naturalWidth || imageWidth;
-      const naturalHeight = liveImage.naturalHeight || imageHeight;
-      if (!imageWidth || !imageHeight) {
-        return;
-      }
-
-      for (const detection of detections) {
-        const box = detection.box;
-        const left = box.normalized ? box.x * imageWidth : box.x * imageWidth / naturalWidth;
-        const top = box.normalized ? box.y * imageHeight : box.y * imageHeight / naturalHeight;
-        const width = box.normalized ? box.width * imageWidth : box.width * imageWidth / naturalWidth;
-        const height = box.normalized ? box.height * imageHeight : box.height * imageHeight / naturalHeight;
-        if (width <= 0 || height <= 0) {
-          continue;
-        }
-
-        const element = document.createElement("div");
-        element.className = "detection-box";
-        const clampedLeft = Math.max(0, Math.min(left, imageWidth));
-        const clampedTop = Math.max(0, Math.min(top, imageHeight));
-        const clampedWidth = Math.max(0, Math.min(width, imageWidth - clampedLeft));
-        const clampedHeight = Math.max(0, Math.min(height, imageHeight - clampedTop));
-        if (clampedWidth <= 0 || clampedHeight <= 0) {
-          continue;
-        }
-        element.style.left = `${clampedLeft}px`;
-        element.style.top = `${clampedTop}px`;
-        element.style.width = `${clampedWidth}px`;
-        element.style.height = `${clampedHeight}px`;
-
-        const label = document.createElement("div");
-        label.className = "detection-label";
-        const confidence = detection.confidence === null || detection.confidence === undefined ? "" : ` ${Number(detection.confidence).toFixed(1)}`;
-        label.textContent = `${detection.className}${confidence}`;
-        element.appendChild(label);
-        detectionOverlay.appendChild(element);
-      }
-    }
-
-    function updateHeldDetections(metadata) {
-      const detections = extractOverlayDetections(metadata);
-      if (detections.length > 0) {
-        heldDetections = detections;
-        heldDetectionTime = Date.now();
-      }
-      if (Date.now() - heldDetectionTime <= overlayHoldMs) {
-        renderDetectionOverlay(heldDetections);
-      } else {
-        heldDetections = [];
-        renderDetectionOverlay([]);
-      }
-    }
-
-    function renderClassSummary(items) {
-      classSummaryToday.textContent = "";
-      if (!items || items.length === 0) {
-        const item = document.createElement("li");
-        item.textContent = "None";
-        classSummaryToday.appendChild(item);
-        return;
-      }
-      for (const summary of items) {
-        const item = document.createElement("li");
-        item.textContent = `${formatValue(summary.class_name)}: ${summary.count}`;
-        classSummaryToday.appendChild(item);
-      }
-    }
-
-    function openSnapshotModal(src, alt) {
-      snapshotModalImage.src = src;
-      snapshotModalImage.alt = alt || "Expanded detection snapshot";
-      snapshotModal.classList.add("active");
-      snapshotModal.setAttribute("aria-hidden", "false");
-    }
-
-    function closeSnapshotModal() {
-      snapshotModal.classList.remove("active");
-      snapshotModal.setAttribute("aria-hidden", "true");
-      snapshotModalImage.src = "";
-    }
-
-    function renderEvents(events) {
-      eventsBody.textContent = "";
-      if (!events || events.length === 0) {
-        const row = document.createElement("tr");
-        row.className = "empty-row";
-        const cell = document.createElement("td");
-        cell.colSpan = 5;
-        cell.textContent = "No detection events yet";
-        row.appendChild(cell);
-        eventsBody.appendChild(row);
-        return;
-      }
-
-      for (const event of events) {
-        const row = document.createElement("tr");
-        for (const value of [event.timestamp, event.class_name || "unknown", formatConfidence(event.confidence), formatBBox(event)]) {
-          const cell = document.createElement("td");
-          cell.textContent = formatValue(value);
-          row.appendChild(cell);
-        }
-
-        const snapshotCell = document.createElement("td");
-        if (event.snapshot_path) {
-          const image = document.createElement("img");
-          image.className = "snapshot-thumb";
-          image.src = `/${event.snapshot_path}`;
-          image.width = 160;
-          image.alt = `Snapshot for ${event.class_name || "unknown"}`;
-          image.addEventListener("dblclick", () => openSnapshotModal(image.src, image.alt));
-          snapshotCell.appendChild(image);
-        } else {
-          snapshotCell.textContent = "None";
-        }
-        row.appendChild(snapshotCell);
-        eventsBody.appendChild(row);
-      }
-    }
-
-    async function submitModelSwitch(event) {
-      event.preventDefault();
-      const modelId = modelSelect.value;
-      setText(modelSwitchError, "None");
-      setModelSwitching(true, "Stopping pipeline, applying model profile, and restarting...");
-      try {
-        const response = await fetch(modelSwitchForm.action, {
-          method: "POST",
-          headers: {"Content-Type": "application/json"},
-          body: JSON.stringify({model_id: modelId}),
-        });
-        const data = await response.json();
-        if (!response.ok || !data.ok) {
-          throw new Error(data.error || `HTTP ${response.status}`);
-        }
-        setModelSwitching(true, "Model switched. Reloading dashboard...");
-        setTimeout(() => window.location.reload(), 800);
-      } catch (error) {
-        setText(modelSwitchError, error.message);
-        setModelSwitching(false, "Restarting GStreamer pipeline...");
-      }
-    }
-
-    async function refreshEvents() {
-      try {
-        const response = await fetch(`${eventsUrl}?limit=50`, {cache: "no-store"});
-        if (!response.ok) {
-          throw new Error(`HTTP ${response.status}`);
-        }
-        const data = await response.json();
-        setText(eventCountToday, data.event_count_today);
-        renderClassSummary(data.class_summary_today);
-        renderEvents(data.events);
-      } catch (error) {
-        setText(lastErrorMessage, `Events fetch failed: ${error.message}`);
-      }
+    function updatePreviewInterval(status) {
+      const mode = status.active_mode || '';
+      const source = status.source || {};
+      const config = status.preview_fps_config || renderedPreviewFps || {};
+      const heavy = ['POSE_DETECTION', 'SEGMENTATION', 'PARALLEL'].includes(mode);
+      previewIntervalMs = heavy ? fpsToInterval(config.heavy, 200) : fpsToInterval(source.type === 'video' ? config.video : config.rtsp, source.type === 'video' ? 50 : 80);
     }
 
     async function refreshStatus() {
       try {
-        const response = await fetch(statusUrl, {cache: "no-store"});
-        if (!response.ok) {
-          throw new Error(`HTTP ${response.status}`);
-        }
-        const status = await response.json();
+        const statusRes = await fetch('/status', {cache:'no-store'});
+        const status = await statusRes.json();
+        updateRunPill(status.running ? 'running' : 'stopped');
+        document.body.classList.toggle('parallel-mode', status.active_mode === 'PARALLEL');
+        document.getElementById('pipeline-state').textContent = status.pipeline_state || '-';
+        document.getElementById('frame-count').textContent = status.frame_count || 0;
+        document.getElementById('metadata-count').textContent = status.metadata_count || 0;
+        document.getElementById('preview-fps').textContent = status.preview_fps ? Number(status.preview_fps).toFixed(1) : '0';
+        updatePreviewInterval(status);
+        document.getElementById('metadata-json').textContent = JSON.stringify(status.latest_metadata_json || status.latest_metadata_raw || {}, null, 2);
+        renderDebug(status);
+      } catch (err) {
+        document.getElementById('pipeline-state').textContent = 'OFFLINE';
+      }
+    }
+    function renderDebug(status) {
+      const lastBus = status.last_bus_message || {};
+      latestDebugPayload = {
+        captured_at: new Date().toISOString(),
+        active_mode: status.active_mode,
+        pipeline_state: status.pipeline_state,
+        running: status.running,
+        frame_count: status.frame_count,
+        preview_fps: status.preview_fps,
+        preview_fps_config: status.preview_fps_config,
+        frame_age_seconds: status.frame_age_seconds,
+        latest_frame_size: status.latest_frame_size,
+        last_frame_time: status.last_frame_time,
+        last_error_message: status.last_error_message,
+        model_switch_error: status.model_switch_error,
+        metadata_count: status.metadata_count,
+        last_metadata_time: status.last_metadata_time,
+        metadata_parse_error: status.metadata_parse_error,
+        last_detection_summary: status.last_detection_summary,
+        source: status.source,
+        last_bus_message: status.last_bus_message,
+        bus_messages: status.bus_messages,
+        pipeline_description: status.pipeline_description,
+        latest_metadata_raw: status.latest_metadata_raw,
+        latest_metadata_json: status.latest_metadata_json
+      };
+      document.getElementById("debug-mode").textContent = status.active_mode || "-";
+      document.getElementById("debug-state").textContent = status.pipeline_state || "-";
+      document.getElementById("debug-frame-age").textContent = formatAge(status.frame_age_seconds);
+      document.getElementById("debug-last-frame").textContent = status.last_frame_time || "-";
+      document.getElementById("debug-frame-size").textContent = status.latest_frame_size || 0;
+      document.getElementById("debug-preview-fps").textContent = status.preview_fps ? Number(status.preview_fps).toFixed(1) : "0";
+      document.getElementById("debug-bus-type").textContent = lastBus.type || "-";
+      document.getElementById("debug-bus-source").textContent = lastBus.source || "-";
+      document.getElementById("debug-error").textContent = status.last_error_message || status.model_switch_error || status.metadata_parse_error || "-";
+      document.getElementById("debug-bus").textContent = JSON.stringify(status.bus_messages || [], null, 2);
+      document.getElementById("debug-pipeline").textContent = status.pipeline_description || "";
+      document.getElementById("debug-source").textContent = JSON.stringify(status.source || {}, null, 2);
+      document.getElementById("debug-status").textContent = JSON.stringify(latestDebugPayload, null, 2);
+    }
+    function formatAge(value) {
+      if (value === null || value === undefined) return "-";
+      const number = Number(value);
+      if (!Number.isFinite(number)) return "-";
+      return number < 10 ? number.toFixed(2) + "s" : number.toFixed(1) + "s";
+    }
 
-        runningStatus.textContent = status.running ? "Running" : "Stopped";
-        runningStatus.className = status.running ? "running" : "stopped";
-        setText(pipelineState, status.pipeline_state);
-        setText(frameCount, status.frame_count);
-        setText(latestFrameSize, status.latest_frame_size);
-        setText(lastFrameTime, status.last_frame_time);
-        setText(lastErrorMessage, status.last_error_message);
-        setText(metadataCount, status.metadata_count);
-        setText(lastMetadataTime, status.last_metadata_time);
-        setText(metadataParseError, status.metadata_parse_error);
-        setText(lastDetectionSummary, status.last_detection_summary);
-        setText(latestMetadataRaw, status.latest_metadata_raw);
-        setText(activeModelId, status.active_model_id);
-        setText(activeModelName, status.active_model_name);
-        setText(modelPath, status.model_path);
-        setText(labelPath, status.label_path);
-        setText(detectionModule, status.detection_module);
-        setText(confidenceThreshold, status.confidence_threshold);
-        setText(modelSwitchError, status.model_switch_error);
-        updateHeldDetections(status.latest_metadata_json);
-      } catch (error) {
-        setText(lastErrorMessage, `Status fetch failed: ${error.message}`);
+    async function refreshEvents() {
+      try {
+        const res = await fetch("/api/events?limit=50", {cache:"no-store"});
+        const data = await res.json();
+        document.getElementById("event-count").textContent = data.event_count_today || 0;
+        const events = data.events || [];
+        const signature = JSON.stringify(events.map(event => [event.id, event.created_at, event.mode_id, event.snapshot_path]));
+        if (signature !== lastEventsSignature) {
+          lastEventsSignature = signature;
+          renderEvents(events);
+        }
+      } catch (err) {
+        console.warn("events refresh failed", err);
       }
     }
 
-    setEventsExpanded(false);
-    snapshotModal.addEventListener("click", closeSnapshotModal);
-    document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape") {
-        closeSnapshotModal();
+    function renderEvents(events) {
+      document.getElementById('events-body').innerHTML = events.map(event => {
+        const conf = event.confidence === null || event.confidence === undefined ? '-' : Number(event.confidence).toFixed(2);
+        const snap = event.snapshot_path ? `<img class="snapshot" src="/${event.snapshot_path}">` : '-';
+        return `<tr><td>${escapeHtml(event.created_at || "")}</td><td>${escapeHtml(event.mode_id || "-")}</td><td>${escapeHtml(event.class_name || "")}</td><td>${conf}</td><td>${snap}</td></tr>`;
+      }).join('');
+    }
+    function escapeHtml(value) { return String(value).replace(/[&<>'"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c])); }
+
+    document.getElementById("clear-events").addEventListener("click", async () => {
+      if (!window.confirm(i18n[lang].clearEventsConfirm)) return;
+      const button = document.getElementById("clear-events");
+      button.disabled = true;
+      try {
+        const res = await fetch("/api/events/clear", {method:"POST"});
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || i18n[lang].clearEventsFailed);
+        lastEventsSignature = "";
+        renderEvents([]);
+        document.getElementById("event-count").textContent = "0";
+      } catch (err) {
+        window.alert(err.message || i18n[lang].clearEventsFailed);
+      } finally {
+        button.disabled = false;
       }
     });
-    modelSwitchForm.addEventListener("submit", submitModelSwitch);
-    eventsToggle.addEventListener("click", () => {
-      setEventsExpanded(eventsToggle.getAttribute("aria-expanded") !== "true");
+
+    document.getElementById('scan-btn').addEventListener('click', async () => {
+      const button = document.getElementById('scan-btn');
+      const results = document.getElementById('scan-results');
+      button.disabled = true;
+      results.textContent = i18n[lang].scanning;
+      try {
+        const subnet = document.getElementById('scan-subnet').value.trim();
+        const res = await fetch('/api/rtsp/scan', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({subnet})});
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || 'scan failed');
+        results.innerHTML = (data.candidates || []).slice(0, 30).map(url => `<button class="candidate" type="button" data-url="${escapeHtml(url)}">${escapeHtml(url)}</button>`).join('') || i18n[lang].noRtsp;
+      } catch (err) { results.textContent = err.message; }
+      finally { button.disabled = false; }
     });
+    document.getElementById('scan-results').addEventListener('click', event => {
+      const button = event.target.closest('.candidate');
+      if (!button) return;
+      selectSource('rtsp');
+      document.getElementById('rtsp_url').value = button.dataset.url;
+    });
+
+    const dialog = document.getElementById('viewer-dialog');
+    const liveImg = document.getElementById('live-img');
+    const modalImg = document.getElementById("modal-img");
+    function fitPreviewFrames() {
+      document.querySelectorAll(".viewer, .modal-viewer").forEach(container => {
+        const frame = container.querySelector(".preview-frame");
+        if (!frame) return;
+        const style = window.getComputedStyle(container);
+        const innerWidth = container.clientWidth - parseFloat(style.paddingLeft || 0) - parseFloat(style.paddingRight || 0);
+        const innerHeight = container.clientHeight - parseFloat(style.paddingTop || 0) - parseFloat(style.paddingBottom || 0);
+        if (innerWidth <= 0 || innerHeight <= 0) return;
+        const ratio = 16 / 9;
+        let width = Math.min(innerWidth, innerHeight * ratio);
+        let height = width / ratio;
+        if (height > innerHeight) {
+          height = innerHeight;
+          width = height * ratio;
+        }
+        frame.style.width = Math.floor(width) + "px";
+        frame.style.height = Math.floor(height) + "px";
+      });
+    }
+    const previewResizeObserver = "ResizeObserver" in window ? new ResizeObserver(fitPreviewFrames) : null;
+    document.querySelectorAll(".viewer, .modal-viewer").forEach(element => previewResizeObserver && previewResizeObserver.observe(element));
+    window.addEventListener("resize", fitPreviewFrames);
+    liveImg.addEventListener("load", fitPreviewFrames);
+    modalImg.addEventListener("load", fitPreviewFrames);
+    function scheduleLiveFrame(delay = previewIntervalMs) {
+      window.clearTimeout(liveFrameTimer);
+      liveFrameTimer = window.setTimeout(updateLiveFrame, delay);
+    }
+    function updateLiveFrame() {
+      const url = '/latest_frame.jpg?t=' + Date.now();
+      liveImg.onload = () => scheduleLiveFrame();
+      liveImg.onerror = () => scheduleLiveFrame(Math.max(previewIntervalMs, 500));
+      liveImg.src = url;
+      if (dialog.open) modalImg.src = url;
+    }
+    document.getElementById('expand-btn').addEventListener('click', () => { dialog.showModal(); modalImg.src = liveImg.currentSrc || liveImg.src; requestAnimationFrame(fitPreviewFrames); updateLiveFrame(); });
+    document.getElementById('close-dialog').addEventListener('click', () => { dialog.close(); modalImg.removeAttribute('src'); });
+
+    document.getElementById("refresh-debug").addEventListener("click", refreshStatus);
+    async function copyText(text) {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+      const textarea = document.createElement("textarea");
+      textarea.value = text;
+      textarea.setAttribute("readonly", "");
+      textarea.style.position = "fixed";
+      textarea.style.top = "-1000px";
+      textarea.style.left = "-1000px";
+      document.body.appendChild(textarea);
+      textarea.focus();
+      textarea.select();
+      let ok = false;
+      try {
+        ok = document.execCommand("copy");
+      } finally {
+        document.body.removeChild(textarea);
+      }
+      return ok;
+    }
+    function showCopyState(key) {
+      const state = document.getElementById("copy-debug-state");
+      state.textContent = i18n[lang][key] || "";
+      window.clearTimeout(showCopyState.timer);
+      showCopyState.timer = window.setTimeout(() => { state.textContent = ""; }, 2600);
+    }
+    document.getElementById("copy-debug").addEventListener("click", async () => {
+      const text = JSON.stringify(latestDebugPayload, null, 2);
+      try {
+        const ok = await copyText(text);
+        if (!ok) throw new Error("copy command failed");
+        showCopyState("copied");
+      } catch (err) {
+        console.warn("clipboard unavailable", err);
+        const debugStatus = document.getElementById("debug-status");
+        const range = document.createRange();
+        range.selectNodeContents(debugStatus);
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        showCopyState("copyFailed");
+      }
+    });
+
+    applyLang();
     refreshStatus();
     refreshEvents();
-    window.addEventListener("resize", () => renderDetectionOverlay(heldDetections));
-    liveImage.addEventListener("load", () => renderDetectionOverlay(heldDetections));
-    setInterval(refreshStatus, 1000);
-    setInterval(refreshEvents, 3000);
+    fitPreviewFrames();
+    scheduleLiveFrame(0);
+    setInterval(refreshStatus, 1200);
+    setInterval(refreshEvents, 5000);
   </script>
 </body>
 </html>
