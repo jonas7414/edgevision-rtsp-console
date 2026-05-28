@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 import sys
 import threading
 import time
@@ -75,6 +76,223 @@ def _payload_bool(value, default=False):
         return value
     return str(value).strip().lower() in ("1", "true", "yes", "on")
 
+
+
+def _read_text(path, default=None):
+    try:
+        return Path(path).read_text(errors="replace").strip()
+    except (OSError, ValueError):
+        return default
+
+
+def _read_number(path, default=None):
+    value = _read_text(path)
+    if value in (None, ""):
+        return default
+    try:
+        return float(value)
+    except ValueError:
+        return default
+
+
+def _milli_c_to_c(value):
+    if value is None:
+        return None
+    return round(float(value) / 1000.0, 1)
+
+
+def _read_meminfo():
+    values = {}
+    text = _read_text("/proc/meminfo", "") or ""
+    for line in text.splitlines():
+        parts = line.replace(":", "").split()
+        if len(parts) >= 2:
+            try:
+                values[parts[0]] = int(parts[1])
+            except ValueError:
+                pass
+    total = values.get("MemTotal")
+    available = values.get("MemAvailable")
+    used = total - available if total is not None and available is not None else None
+    return {
+        "total_kb": total,
+        "available_kb": available,
+        "used_kb": used,
+        "used_percent": round((used / total) * 100, 1) if total and used is not None else None,
+    }
+
+
+def _collect_thermal():
+    zones = []
+    for zone in sorted(Path("/sys/class/thermal").glob("thermal_zone*")):
+        name = _read_text(zone / "type")
+        temp_c = _milli_c_to_c(_read_number(zone / "temp"))
+        if name and temp_c is not None:
+            zones.append({"zone": zone.name, "name": name, "temp_c": temp_c})
+    groups = {
+        "soc": [z for z in zones if "soc" in z["name"]],
+        "cpu": [z for z in zones if z["name"].startswith("cpu") or "cpuss" in z["name"]],
+        "gpu": [z for z in zones if "gpu" in z["name"]],
+        "camera": [z for z in zones if "camss" in z["name"]],
+        "video": [z for z in zones if "video" in z["name"]],
+        "memory": [z for z in zones if "ddr" in z["name"] or "sdram" in z["name"]],
+        "nsp": [z for z in zones if "nsp" in z["name"]],
+    }
+    summary = {}
+    for key, items in groups.items():
+        if items:
+            hottest = max(items, key=lambda item: item["temp_c"])
+            summary[key] = {"temp_c": hottest["temp_c"], "name": hottest["name"]}
+    hottest = max(zones, key=lambda item: item["temp_c"], default=None)
+    return {"zones": zones, "summary": summary, "hottest": hottest}
+
+
+def _collect_cpu_freq():
+    cores = []
+    for cpu in sorted(Path("/sys/devices/system/cpu").glob("cpu[0-9]*")):
+        cpufreq = cpu / "cpufreq"
+        if not cpufreq.is_dir():
+            continue
+        cores.append({
+            "cpu": cpu.name,
+            "cur_khz": _read_number(cpufreq / "scaling_cur_freq"),
+            "min_khz": _read_number(cpufreq / "scaling_min_freq"),
+            "max_khz": _read_number(cpufreq / "scaling_max_freq"),
+            "governor": _read_text(cpufreq / "scaling_governor"),
+        })
+    policies = []
+    for policy in sorted(Path("/sys/devices/system/cpu/cpufreq").glob("policy*")):
+        policies.append({
+            "policy": policy.name,
+            "related_cpus": _read_text(policy / "related_cpus"),
+            "available_frequencies": _read_text(policy / "scaling_available_frequencies"),
+            "available_governors": _read_text(policy / "scaling_available_governors"),
+        })
+    return {"cores": cores, "policies": policies}
+
+
+def _collect_devfreq():
+    devices = []
+    for device in sorted(Path("/sys/class/devfreq").glob("*")):
+        if not device.exists():
+            continue
+        devices.append({
+            "name": device.name,
+            "governor": _read_text(device / "governor"),
+            "cur_hz": _read_number(device / "cur_freq"),
+            "target_hz": _read_number(device / "target_freq"),
+            "min_hz": _read_number(device / "min_freq"),
+            "max_hz": _read_number(device / "max_freq"),
+            "available_frequencies": _read_text(device / "available_frequencies"),
+        })
+    htp_candidates = [
+        item for item in devices
+        if any(token in item["name"].lower() for token in ("htp", "npu", "hexagon", "cdsp", "adsp", "dsp", "q6", "hmx", "hvx", "turing", "nsp"))
+    ]
+    return {"devices": devices, "htp_candidates": htp_candidates}
+
+
+def _collect_hwmon():
+    fans = []
+    for hwmon in sorted(Path("/sys/class/hwmon").glob("hwmon*")):
+        name = _read_text(hwmon / "name")
+        fan_rpm = _read_number(hwmon / "fan1_input")
+        temp1 = _milli_c_to_c(_read_number(hwmon / "temp1_input"))
+        temp2 = _milli_c_to_c(_read_number(hwmon / "temp2_input"))
+        if name or fan_rpm is not None or temp1 is not None or temp2 is not None:
+            fans.append({
+                "name": name or hwmon.name,
+                "fan_rpm": fan_rpm,
+                "pwm": _read_number(hwmon / "pwm1"),
+                "pwm_enable": _read_number(hwmon / "pwm1_enable"),
+                "fan_fault": _read_number(hwmon / "fan1_fault"),
+                "temp1_c": temp1,
+                "temp2_c": temp2,
+            })
+    return fans
+
+
+def _collect_storage():
+    usage = shutil.disk_usage(BASE_DIR)
+    return {
+        "path": str(BASE_DIR),
+        "total_bytes": usage.total,
+        "used_bytes": usage.used,
+        "free_bytes": usage.free,
+        "used_percent": round((usage.used / usage.total) * 100, 1) if usage.total else None,
+    }
+
+
+def _collect_network():
+    interfaces = []
+    for iface in sorted(Path("/sys/class/net").glob("*")):
+        if iface.name == "lo":
+            continue
+        stats = iface / "statistics"
+        interfaces.append({
+            "name": iface.name,
+            "operstate": _read_text(iface / "operstate"),
+            "rx_bytes": _read_number(stats / "rx_bytes"),
+            "tx_bytes": _read_number(stats / "tx_bytes"),
+            "rx_errors": _read_number(stats / "rx_errors"),
+            "tx_errors": _read_number(stats / "tx_errors"),
+        })
+    return interfaces
+
+
+def _collect_remoteproc():
+    items = []
+    for remote in sorted(Path("/sys/class/remoteproc").glob("remoteproc*")):
+        items.append({
+            "name": _read_text(remote / "name") or remote.name,
+            "state": _read_text(remote / "state"),
+            "firmware": _read_text(remote / "firmware"),
+        })
+    return items
+
+
+def _collect_fastrpc():
+    return [path.name for path in sorted(Path("/dev").glob("fastrpc-*"))] + [path.name for path in sorted(Path("/dev").glob("adsprpc-*"))]
+
+
+def _collect_clock_debug():
+    clk_summary = Path("/sys/kernel/debug/clk/clk_summary")
+    readable = os.access(clk_summary, os.R_OK)
+    candidates = []
+    if readable:
+        text = _read_text(clk_summary, "") or ""
+        tokens = ("htp", "npu", "hexagon", "cdsp", "adsp", "dsp", "q6", "hmx", "hvx", "turing", "nsp")
+        candidates = [line.strip() for line in text.splitlines() if any(token in line.lower() for token in tokens)][:80]
+    return {"clk_summary_readable": readable, "candidate_lines": candidates}
+
+
+def collect_system_telemetry():
+    uptime_text = _read_text("/proc/uptime", "") or ""
+    uptime_seconds = None
+    if uptime_text:
+        try:
+            uptime_seconds = float(uptime_text.split()[0])
+        except (ValueError, IndexError):
+            pass
+    return {
+        "platform": {
+            "model": (_read_text("/proc/device-tree/model") or "").replace("\x00", ""),
+            "kernel": os.uname().release,
+            "machine": os.uname().machine,
+        },
+        "uptime_seconds": uptime_seconds,
+        "loadavg": _read_text("/proc/loadavg"),
+        "memory": _read_meminfo(),
+        "thermal": _collect_thermal(),
+        "cpu_freq": _collect_cpu_freq(),
+        "devfreq": _collect_devfreq(),
+        "hwmon": _collect_hwmon(),
+        "storage": _collect_storage(),
+        "network": _collect_network(),
+        "remoteproc": _collect_remoteproc(),
+        "fastrpc_devices": _collect_fastrpc(),
+        "clock_debug": _collect_clock_debug(),
+    }
 
 def _restart_process():
     try:
@@ -345,6 +563,11 @@ def api_events_clear():
         "event_count": 0,
         "class_summary_today": [],
     })
+
+
+@app.route("/api/system/telemetry")
+def api_system_telemetry():
+    return jsonify(collect_system_telemetry())
 
 
 @app.route("/status")
