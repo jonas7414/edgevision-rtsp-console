@@ -121,6 +121,12 @@ def get_recent_events(limit=50, db_path="events.db"):
     return [dict(row) for row in rows]
 
 
+def get_event_count(db_path="events.db"):
+    with _connect(db_path) as conn:
+        row = conn.execute("SELECT COUNT(*) AS count FROM detection_events").fetchone()
+    return int(row["count"])
+
+
 def get_event_count_today(db_path="events.db"):
     today_prefix = datetime.now(timezone.utc).date().isoformat()
     with _connect(db_path) as conn:

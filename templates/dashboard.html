@@ -91,9 +91,14 @@
     .scan-results { display: grid; gap: 8px; margin-top: 10px; }
     .candidate { width: 100%; text-align: left; border: 1px solid var(--line); background: white; border-radius: 8px; padding: 8px 10px; cursor: pointer; overflow-wrap: anywhere; }
     .notice { margin-top: 10px; color: var(--danger); font-size: 13px; overflow-wrap: anywhere; }
-    .snapshot { width: 74px; max-height: 48px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); }
+    .events-table-wrap { max-height: 430px; overflow-y: auto; border: 1px solid var(--line); border-radius: 8px; }
+    .events-table-wrap table { min-width: 640px; }
+    .load-more-row { display: flex; justify-content: center; margin-top: 10px; }
+    .snapshot-button { border: 0; background: transparent; padding: 0; cursor: zoom-in; }
+    .snapshot { width: 74px; max-height: 48px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); display: block; }
     dialog { width: min(96vw, 1600px); max-width: 96vw; max-height: 96dvh; border: 0; padding: 0; border-radius: 8px; background: #111820; box-shadow: 0 26px 70px rgba(0,0,0,.35); }
     dialog::backdrop { background: rgba(15, 23, 42, .72); }
+    #viewer-dialog[data-modal-mode="snapshot"] .parallel-labels { display: none; }
     .modal-head { display: flex; justify-content: flex-end; padding: 10px; background: #0d141c; }
     .modal-viewer { height: calc(96dvh - 58px); display: grid; place-items: center; padding: 10px; overflow: hidden; }
     .modal-viewer .preview-frame { max-width: 100%; max-height: 100%; }
@@ -215,7 +220,6 @@
           <div class="metric"><small data-i18n="pipeline">Pipeline</small><strong id="pipeline-state">-</strong></div>
           <div class="metric"><small data-i18n="frames">Frames</small><strong id="frame-count">0</strong></div>
           <div class="metric"><small data-i18n="previewFps">Preview FPS</small><strong id="preview-fps">0</strong></div>
-          <div class="metric"><small data-i18n="metadata">Metadata</small><strong id="metadata-count">0</strong></div>
           <div class="metric"><small data-i18n="eventsToday">Events Today</small><strong id="event-count">{{ event_count_today }}</strong></div>
         </section>
 
@@ -235,6 +239,7 @@
             <div class="debug-item"><small data-i18n="lastFrame">Last frame</small><strong id="debug-last-frame">-</strong></div>
             <div class="debug-item"><small data-i18n="frameSize">Frame bytes</small><strong id="debug-frame-size">-</strong></div>
             <div class="debug-item"><small data-i18n="previewFps">Preview FPS</small><strong id="debug-preview-fps">-</strong></div>
+            <div class="debug-item"><small data-i18n="metadata">Metadata</small><strong id="debug-metadata-count">-</strong></div>
             <div class="debug-item"><small data-i18n="busType">Bus type</small><strong id="debug-bus-type">-</strong></div>
             <div class="debug-item"><small data-i18n="busSource">Bus source</small><strong id="debug-bus-source">-</strong></div>
             <div class="debug-item"><small data-i18n="error">Error</small><strong id="debug-error">-</strong></div>
@@ -242,29 +247,27 @@
           <div class="debug-block"><label data-i18n="lastBus">Last bus message</label><pre id="debug-bus" class="debug-pre">{}</pre></div>
           <div class="debug-block"><label data-i18n="pipelineLaunch">Pipeline launch</label><pre id="debug-pipeline" class="debug-pre"></pre></div>
           <div class="debug-block"><label data-i18n="sourceConfig">Source config</label><pre id="debug-source" class="debug-pre"></pre></div>
+          <div class="debug-block"><label data-i18n="metadata">Metadata</label><pre id="debug-metadata" class="debug-pre">{}</pre></div>
           <div class="debug-block"><label data-i18n="statusJson">Status JSON</label><pre id="debug-status" class="debug-pre">{}</pre></div>
         </section>
 
-        <div class="split">
-          <section class="card">
-            <div class="debug-head">
-              <h2 data-i18n="events">Events</h2>
-              <button id="clear-events" class="btn secondary" type="button" data-i18n="clearEvents">Clear</button>
-            </div>
+        <section class="card">
+          <div class="debug-head">
+            <h2 data-i18n="events">Events</h2>
+            <button id="clear-events" class="btn secondary" type="button" data-i18n="clearEvents">Clear</button>
+          </div>
+          <div class="events-table-wrap">
             <table>
               <thead><tr><th data-i18n="time">Time</th><th data-i18n="mode">Mode</th><th data-i18n="class">Class</th><th data-i18n="confidence">Confidence</th><th data-i18n="snapshot">Snapshot</th></tr></thead>
               <tbody id="events-body">
                 {% for event in recent_events %}
-                <tr><td>{{ event.created_at }}</td><td>{{ event.mode_id or '-' }}</td><td>{{ event.class_name }}</td><td>{{ '%.2f'|format(event.confidence) if event.confidence is not none else '-' }}</td><td>{% if event.snapshot_path %}<img class="snapshot" src="/{{ event.snapshot_path }}">{% else %}-{% endif %}</td></tr>
+                <tr><td>{{ event.created_at }}</td><td>{{ event.mode_id or "-" }}</td><td>{{ event.class_name }}</td><td>{{ "%.2f"|format(event.confidence) if event.confidence is not none else "-" }}</td><td>{% if event.snapshot_path %}<button class="snapshot-button" type="button" data-snapshot-src="/{{ event.snapshot_path }}"><img class="snapshot" src="/{{ event.snapshot_path }}" alt=""></button>{% else %}-{% endif %}</td></tr>
                 {% endfor %}
               </tbody>
             </table>
-          </section>
-          <section class="card">
-            <h2 data-i18n="metadata">Metadata</h2>
-            <pre id="metadata-json">{}</pre>
-          </section>
-        </div>
+          </div>
+          <div class="load-more-row"><button id="load-more-events" class="btn secondary" type="button" data-i18n="showMore">Show more</button></div>
+        </section>
       </div>
     </div>
   </div>
@@ -276,13 +279,14 @@
 
   <script>
     const i18n = {
-      zh: {appTitle:'RTSP AI 儀表板', appSubtitle:'Qualcomm IM SDK 影像分析工作台', start:'啟動', stop:'停止', mode:'功能模式', source:'來源', video:'影片', camera:'本地 Camera', rtspUrl:'RTSP URL', latency:'延遲 ms', videoFile:'影片檔案', selectVideo:'選擇影片', cameraId:'Camera ID', framerate:'幀率', width:'寬度', height:'高度', applySource:'套用來源', uploadVideo:'上傳影片', singlePlayback:'單次播放', upload:'上傳', rtspScan:'RTSP 掃描', scan:'掃描', liveView:'即時畫面', pipeline:'Pipeline', frames:'畫面數', metadata:'Metadata', eventsToday:'今日事件', events:'事件', time:'時間', class:'類別', confidence:'信心值', snapshot:'截圖', close:'關閉', running:'運行中', stopped:'已停止', scanning:'掃描中...', noRtsp:'沒有找到 RTSP port', debug:'除錯', refresh:'重新整理', copyDebug:'複製 Debug', copied:'已複製', copyFailed:'無法自動複製，已選取文字', activeMode:'模式', frameAge:'畫面延遲', lastFrame:'最後畫面', frameSize:'畫面 bytes', busType:'Bus 類型', busSource:'Bus 來源', error:'錯誤', lastBus:'最後 bus 訊息', pipelineLaunch:'Pipeline 字串', sourceConfig:'來源設定', statusJson:'Status JSON', previewFps:'預覽 FPS', previewSettings:'Web 預覽 FPS', videoPreviewFps:'影片 FPS', rtspPreviewFps:'RTSP FPS', heavyPreviewFps:'重模式 FPS', applyPreview:'套用 FPS', parallelObject:'物件偵測', parallelClassification:'分類', parallelPose:'姿態偵測', parallelSegmentation:'語意分割', clearEvents:'清除', clearEventsFailed:'清除失敗', clearEventsConfirm:'確定要清除所有事件紀錄？', showDebug:'顯示 Debug', hideDebug:'隱藏 Debug'},
-      en: {appTitle:'RTSP AI Dashboard', appSubtitle:'Qualcomm IM SDK video analytics workspace', start:'Start', stop:'Stop', mode:'Mode', source:'Source', video:'Video', camera:'Local Camera', rtspUrl:'RTSP URL', latency:'Latency ms', videoFile:'Video file', selectVideo:'Select video', cameraId:'Camera ID', framerate:'Framerate', width:'Width', height:'Height', applySource:'Apply Source', uploadVideo:'Upload video', singlePlayback:'Single playback', upload:'Upload', rtspScan:'RTSP Scan', scan:'Scan', liveView:'Live View', pipeline:'Pipeline', frames:'Frames', metadata:'Metadata', eventsToday:'Events Today', events:'Events', time:'Time', class:'Class', confidence:'Confidence', snapshot:'Snapshot', close:'Close', running:'RUNNING', stopped:'STOPPED', scanning:'Scanning...', noRtsp:'No open RTSP ports', debug:'Debug', refresh:'Refresh', copyDebug:'Copy Debug', copied:'Copied', copyFailed:'Auto copy failed; text selected', activeMode:'Mode', frameAge:'Frame age', lastFrame:'Last frame', frameSize:'Frame bytes', busType:'Bus type', busSource:'Bus source', error:'Error', lastBus:'Last bus message', pipelineLaunch:'Pipeline launch', sourceConfig:'Source config', statusJson:'Status JSON', previewFps:'Preview FPS', previewSettings:'Web Preview FPS', videoPreviewFps:'Video FPS', rtspPreviewFps:'RTSP FPS', heavyPreviewFps:'Heavy Mode FPS', applyPreview:'Apply FPS', parallelObject:'Object Detection', parallelClassification:'Classification', parallelPose:'Pose Detection', parallelSegmentation:'Segmentation', clearEvents:'Clear', clearEventsFailed:'Clear failed', clearEventsConfirm:'Clear all event records?', showDebug:'Show Debug', hideDebug:'Hide Debug'}
+      zh: {appTitle:'RTSP AI 儀表板', appSubtitle:'Qualcomm IM SDK 影像分析工作台', start:'啟動', stop:'停止', mode:'功能模式', source:'來源', video:'影片', camera:'本地 Camera', rtspUrl:'RTSP URL', latency:'延遲 ms', videoFile:'影片檔案', selectVideo:'選擇影片', cameraId:'Camera ID', framerate:'幀率', width:'寬度', height:'高度', applySource:'套用來源', uploadVideo:'上傳影片', singlePlayback:'單次播放', upload:'上傳', rtspScan:'RTSP 掃描', scan:'掃描', liveView:'即時畫面', pipeline:'Pipeline', frames:'畫面數', metadata:'Metadata', eventsToday:'今日事件', events:'事件', time:'時間', class:'類別', confidence:'信心值', snapshot:'截圖', close:'關閉', running:'運行中', stopped:'已停止', scanning:'掃描中...', noRtsp:'沒有找到 RTSP port', debug:'除錯', refresh:'重新整理', copyDebug:'複製 Debug', copied:'已複製', copyFailed:'無法自動複製，已選取文字', activeMode:'模式', frameAge:'畫面延遲', lastFrame:'最後畫面', frameSize:'畫面 bytes', busType:'Bus 類型', busSource:'Bus 來源', error:'錯誤', lastBus:'最後 bus 訊息', pipelineLaunch:'Pipeline 字串', sourceConfig:'來源設定', statusJson:'Status JSON', previewFps:'預覽 FPS', previewSettings:'Web 預覽 FPS', videoPreviewFps:'影片 FPS', rtspPreviewFps:'RTSP FPS', heavyPreviewFps:'重模式 FPS', applyPreview:'套用 FPS', parallelObject:'物件偵測', parallelClassification:'分類', parallelPose:'姿態偵測', parallelSegmentation:'語意分割', clearEvents:'清除', clearEventsFailed:'清除失敗', clearEventsConfirm:'確定要清除所有事件紀錄？', showDebug:'顯示 Debug', hideDebug:'隱藏 Debug', showMore:'顯示更多'},
+      en: {appTitle:'RTSP AI Dashboard', appSubtitle:'Qualcomm IM SDK video analytics workspace', start:'Start', stop:'Stop', mode:'Mode', source:'Source', video:'Video', camera:'Local Camera', rtspUrl:'RTSP URL', latency:'Latency ms', videoFile:'Video file', selectVideo:'Select video', cameraId:'Camera ID', framerate:'Framerate', width:'Width', height:'Height', applySource:'Apply Source', uploadVideo:'Upload video', singlePlayback:'Single playback', upload:'Upload', rtspScan:'RTSP Scan', scan:'Scan', liveView:'Live View', pipeline:'Pipeline', frames:'Frames', metadata:'Metadata', eventsToday:'Events Today', events:'Events', time:'Time', class:'Class', confidence:'Confidence', snapshot:'Snapshot', close:'Close', running:'RUNNING', stopped:'STOPPED', scanning:'Scanning...', noRtsp:'No open RTSP ports', debug:'Debug', refresh:'Refresh', copyDebug:'Copy Debug', copied:'Copied', copyFailed:'Auto copy failed; text selected', activeMode:'Mode', frameAge:'Frame age', lastFrame:'Last frame', frameSize:'Frame bytes', busType:'Bus type', busSource:'Bus source', error:'Error', lastBus:'Last bus message', pipelineLaunch:'Pipeline launch', sourceConfig:'Source config', statusJson:'Status JSON', previewFps:'Preview FPS', previewSettings:'Web Preview FPS', videoPreviewFps:'Video FPS', rtspPreviewFps:'RTSP FPS', heavyPreviewFps:'Heavy Mode FPS', applyPreview:'Apply FPS', parallelObject:'Object Detection', parallelClassification:'Classification', parallelPose:'Pose Detection', parallelSegmentation:'Segmentation', clearEvents:'Clear', clearEventsFailed:'Clear failed', clearEventsConfirm:'Clear all event records?', showDebug:'Show Debug', hideDebug:'Hide Debug', showMore:'Show more'}
     };
     let lang = localStorage.getItem('lang') || 'zh';
     const runPill = document.getElementById('run-pill');
     let latestDebugPayload = {};
     let lastEventsSignature = "";
+    let eventLimit = 10;
     const renderedPreviewFps = JSON.parse(document.querySelector(".page").dataset.previewFps || "{}");
     let previewIntervalMs = 160;
     let liveFrameTimer = null;
@@ -348,10 +352,8 @@
         document.body.classList.toggle('parallel-mode', status.active_mode === 'PARALLEL');
         document.getElementById('pipeline-state').textContent = status.pipeline_state || '-';
         document.getElementById('frame-count').textContent = status.frame_count || 0;
-        document.getElementById('metadata-count').textContent = status.metadata_count || 0;
         document.getElementById('preview-fps').textContent = status.preview_fps ? Number(status.preview_fps).toFixed(1) : '0';
         updatePreviewInterval(status);
-        document.getElementById('metadata-json').textContent = JSON.stringify(status.latest_metadata_json || status.latest_metadata_raw || {}, null, 2);
         renderDebug(status);
       } catch (err) {
         document.getElementById('pipeline-state').textContent = 'OFFLINE';
@@ -389,12 +391,14 @@
       document.getElementById("debug-last-frame").textContent = status.last_frame_time || "-";
       document.getElementById("debug-frame-size").textContent = status.latest_frame_size || 0;
       document.getElementById("debug-preview-fps").textContent = status.preview_fps ? Number(status.preview_fps).toFixed(1) : "0";
+      document.getElementById("debug-metadata-count").textContent = status.metadata_count || 0;
       document.getElementById("debug-bus-type").textContent = lastBus.type || "-";
       document.getElementById("debug-bus-source").textContent = lastBus.source || "-";
       document.getElementById("debug-error").textContent = status.last_error_message || status.model_switch_error || status.metadata_parse_error || "-";
       document.getElementById("debug-bus").textContent = JSON.stringify(status.bus_messages || [], null, 2);
       document.getElementById("debug-pipeline").textContent = status.pipeline_description || "";
       document.getElementById("debug-source").textContent = JSON.stringify(status.source || {}, null, 2);
+      document.getElementById("debug-metadata").textContent = JSON.stringify(status.latest_metadata_json || status.latest_metadata_raw || {}, null, 2);
       document.getElementById("debug-status").textContent = JSON.stringify(latestDebugPayload, null, 2);
     }
     function formatAge(value) {
@@ -406,15 +410,17 @@
 
     async function refreshEvents() {
       try {
-        const res = await fetch("/api/events?limit=50", {cache:"no-store"});
+        const res = await fetch("/api/events?limit=" + eventLimit, {cache:"no-store"});
         const data = await res.json();
         document.getElementById("event-count").textContent = data.event_count_today || 0;
         const events = data.events || [];
-        const signature = JSON.stringify(events.map(event => [event.id, event.created_at, event.mode_id, event.snapshot_path]));
+        const signature = JSON.stringify([eventLimit, data.event_count_today || 0, events.map(event => [event.id, event.created_at, event.mode_id, event.snapshot_path])]);
         if (signature !== lastEventsSignature) {
           lastEventsSignature = signature;
           renderEvents(events);
         }
+        const loadMore = document.getElementById("load-more-events");
+        if (loadMore) loadMore.hidden = events.length >= (data.event_count || 0);
       } catch (err) {
         console.warn("events refresh failed", err);
       }
@@ -423,11 +429,18 @@
     function renderEvents(events) {
       document.getElementById('events-body').innerHTML = events.map(event => {
         const conf = event.confidence === null || event.confidence === undefined ? '-' : Number(event.confidence).toFixed(2);
-        const snap = event.snapshot_path ? `<img class="snapshot" src="/${event.snapshot_path}">` : '-';
+        const snapshotSrc = event.snapshot_path ? `/${event.snapshot_path}` : "";
+        const snap = snapshotSrc ? `<button class="snapshot-button" type="button" data-snapshot-src="${escapeHtml(snapshotSrc)}"><img class="snapshot" src="${escapeHtml(snapshotSrc)}" alt=""></button>` : "-";
         return `<tr><td>${escapeHtml(event.created_at || "")}</td><td>${escapeHtml(event.mode_id || "-")}</td><td>${escapeHtml(event.class_name || "")}</td><td>${conf}</td><td>${snap}</td></tr>`;
       }).join('');
     }
     function escapeHtml(value) { return String(value).replace(/[&<>'"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c])); }
+
+    document.getElementById("load-more-events").addEventListener("click", () => {
+      eventLimit += 10;
+      lastEventsSignature = "";
+      refreshEvents();
+    });
 
     document.getElementById("clear-events").addEventListener("click", async () => {
       if (!window.confirm(i18n[lang].clearEventsConfirm)) return;
@@ -437,9 +450,11 @@
         const res = await fetch("/api/events/clear", {method:"POST"});
         const data = await res.json();
         if (!res.ok || !data.ok) throw new Error(data.error || i18n[lang].clearEventsFailed);
+        eventLimit = 10;
         lastEventsSignature = "";
         renderEvents([]);
         document.getElementById("event-count").textContent = "0";
+        document.getElementById("load-more-events").hidden = true;
       } catch (err) {
         window.alert(err.message || i18n[lang].clearEventsFailed);
       } finally {
@@ -471,6 +486,7 @@
     const dialog = document.getElementById('viewer-dialog');
     const liveImg = document.getElementById('live-img');
     const modalImg = document.getElementById("modal-img");
+    let modalMode = "live";
     function fitPreviewFrames() {
       document.querySelectorAll(".viewer, .modal-viewer").forEach(container => {
         const frame = container.querySelector(".preview-frame");
@@ -504,10 +520,20 @@
       liveImg.onload = () => scheduleLiveFrame();
       liveImg.onerror = () => scheduleLiveFrame(Math.max(previewIntervalMs, 500));
       liveImg.src = url;
-      if (dialog.open) modalImg.src = url;
+      if (dialog.open && modalMode === "live") modalImg.src = url;
     }
-    document.getElementById('expand-btn').addEventListener('click', () => { dialog.showModal(); modalImg.src = liveImg.currentSrc || liveImg.src; requestAnimationFrame(fitPreviewFrames); updateLiveFrame(); });
-    document.getElementById('close-dialog').addEventListener('click', () => { dialog.close(); modalImg.removeAttribute('src'); });
+    document.getElementById('expand-btn').addEventListener('click', () => { modalMode = 'live'; dialog.dataset.modalMode = 'live'; dialog.showModal(); modalImg.src = liveImg.currentSrc || liveImg.src; requestAnimationFrame(fitPreviewFrames); updateLiveFrame(); });
+    document.getElementById('close-dialog').addEventListener('click', () => { dialog.close(); modalImg.removeAttribute('src'); dialog.dataset.modalMode = ''; });
+
+    document.getElementById("events-body").addEventListener("click", event => {
+      const button = event.target.closest(".snapshot-button");
+      if (!button) return;
+      modalMode = "snapshot";
+      dialog.dataset.modalMode = "snapshot";
+      modalImg.src = button.dataset.snapshotSrc;
+      dialog.showModal();
+      requestAnimationFrame(fitPreviewFrames);
+    });
 
     document.getElementById("refresh-debug").addEventListener("click", refreshStatus);
     async function copyText(text) {

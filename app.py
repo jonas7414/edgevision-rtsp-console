@@ -16,7 +16,7 @@ from config_manager import (
     set_source,
     validate_mode_profile,
 )
-from db import clear_detection_events, get_class_summary_today, get_event_count_today, get_recent_events, init_db
+from db import clear_detection_events, get_class_summary_today, get_event_count, get_event_count_today, get_recent_events, init_db
 from gst_worker import GstWorker
 from rtsp_scanner import scan_rtsp_hosts
 
@@ -74,7 +74,7 @@ def _payload_bool(value, default=False):
 
 @app.route("/")
 def index():
-    recent_events = get_recent_events(50, db_path=db_path)
+    recent_events = get_recent_events(10, db_path=db_path)
     event_count_today = get_event_count_today(db_path=db_path)
     class_summary_today = get_class_summary_today(db_path=db_path)
     active_profile = get_active_mode_profile(config)
@@ -295,14 +295,15 @@ def api_rtsp_scan():
 @app.route("/api/events")
 def api_events():
     try:
-        limit = int(request.args.get("limit", 50))
+        limit = int(request.args.get("limit", 10))
     except ValueError:
-        limit = 50
+        limit = 10
     limit = max(1, min(limit, 200))
     return jsonify(
         {
             "events": get_recent_events(limit, db_path=db_path),
             "event_count_today": get_event_count_today(db_path=db_path),
+            "event_count": get_event_count(db_path=db_path),
             "class_summary_today": get_class_summary_today(db_path=db_path),
         }
     )
@@ -316,6 +317,7 @@ def api_events_clear():
         "deleted": deleted,
         "events": [],
         "event_count_today": 0,
+        "event_count": 0,
         "class_summary_today": [],
     })
 
