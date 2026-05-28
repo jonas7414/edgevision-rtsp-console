@@ -57,6 +57,21 @@ def _video_files():
     ]
 
 
+def _payload_last(payload, key):
+    if hasattr(payload, "getlist"):
+        values = payload.getlist(key)
+        return values[-1] if values else None
+    return payload.get(key)
+
+
+def _payload_bool(value, default=False):
+    if value is None:
+        return default
+    if isinstance(value, bool):
+        return value
+    return str(value).strip().lower() in ("1", "true", "yes", "on")
+
+
 @app.route("/")
 def index():
     recent_events = get_recent_events(50, db_path=db_path)
@@ -185,6 +200,14 @@ def update_source():
     source_type = payload.get("source_type") or payload.get("type")
     rtsp_url = payload.get("rtsp_url")
     video_path = payload.get("video_path")
+    video_once = _payload_last(payload, "video_once")
+    video_loop_value = _payload_last(payload, "video_loop")
+    if video_once is not None:
+        video_loop = not _payload_bool(video_once)
+    elif video_loop_value is not None:
+        video_loop = _payload_bool(video_loop_value, default=True)
+    else:
+        video_loop = None
     try:
         was_running = worker.is_running()
         if was_running:
@@ -194,6 +217,7 @@ def update_source():
             source_type=source_type,
             rtsp_url=rtsp_url,
             video_path=video_path,
+            video_loop=video_loop,
             camera_id=payload.get("camera_id"),
             camera_width=payload.get("camera_width"),
             camera_height=payload.get("camera_height"),
@@ -250,7 +274,7 @@ def upload_video():
     target = upload_dir / filename
     file.save(target)
     relative = target.relative_to(BASE_DIR).as_posix()
-    updated_config = set_source(load_config(CONFIG_PATH), "video", video_path=relative)
+    updated_config = set_source(load_config(CONFIG_PATH), "video", video_path=relative, video_loop=True)
     save_config(updated_config, CONFIG_PATH)
     reload_runtime_config()
     return redirect(url_for("index"))

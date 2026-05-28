@@ -247,7 +247,7 @@ class GstWorker:
             pipeline = None
             loop = None
             bus = None
-            restart_live_source = False
+            restart_source = False
             try:
                 description = self._build_pipeline_description()
                 pipeline = Gst.parse_launch(description)
@@ -310,29 +310,31 @@ class GstWorker:
                 if bus:
                     bus.remove_signal_watch()
                 with self._state_lock:
-                    restart_live_source = (
+                    source_type = self.source.get("type")
+                    video_should_loop = source_type == "video" and bool(self.source.get("video_loop", True))
+                    restart_source = (
                         self._running
                         and self.pipeline_state == "EOS"
-                        and self.source.get("type") in ("rtsp", "camera")
+                        and (source_type in ("rtsp", "camera") or video_should_loop)
                     )
                     self.pipeline = None
                     self.loop = None
                     self.bus = None
-                    if restart_live_source:
+                    if restart_source:
                         restart_count += 1
                         self.pipeline_state = "RECONNECTING"
                         self._record_bus_message_locked(
                             "warning",
                             "RECONNECTING",
                             "worker",
-                            f"Live source reached EOS; reconnecting attempt {restart_count}",
+                            f"Source reached EOS; reconnecting attempt {restart_count}",
                         )
                     else:
                         self._running = False
                         if self.pipeline_state not in ("ERROR", "EOS"):
                             self.pipeline_state = "STOPPED"
 
-                if restart_live_source:
+                if restart_source:
                     time.sleep(min(5.0, 0.5 * restart_count))
                     continue
 

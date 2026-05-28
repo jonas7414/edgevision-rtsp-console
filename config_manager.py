@@ -103,6 +103,7 @@ SOURCE_DEFAULT = {
     "rtsp_url": "rtsp://192.168.7.161/ch01/1",
     "rtsp_latency": 100,
     "video_path": "",
+    "video_loop": True,
     "camera_id": 0,
     "camera_width": 1280,
     "camera_height": 720,
@@ -168,6 +169,7 @@ def normalize_config(config):
         source["type"] = "video"
     if source.get("type") not in ("rtsp", "video", "camera"):
         source["type"] = "rtsp"
+    source["video_loop"] = _normalize_bool(source.get("video_loop"), True)
     normalized["source"] = source
     normalized["rtsp_url"] = source.get("rtsp_url", "")
     normalized["preview_fps"] = _normalize_preview_fps(normalized.get("preview_fps"))
@@ -200,6 +202,19 @@ def _normalize_preview_fps(value):
             fps = float(default)
         normalized[key] = max(1.0, min(30.0, fps))
     return normalized
+
+
+def _normalize_bool(value, default=False):
+    if isinstance(value, bool):
+        return value
+    if value is None:
+        return bool(default)
+    text = str(value).strip().lower()
+    if text in ("1", "true", "yes", "on"):
+        return True
+    if text in ("0", "false", "no", "off"):
+        return False
+    return bool(default)
 
 
 def _normalize_mode_id(mode_id):
@@ -251,7 +266,7 @@ def set_active_model(config, model_id):
     return set_active_mode(config, model_id)
 
 
-def set_source(config, source_type=None, rtsp_url=None, video_path=None, camera_id=None, camera_width=None, camera_height=None, camera_framerate=None, rtsp_latency=None):
+def set_source(config, source_type=None, rtsp_url=None, video_path=None, video_loop=None, camera_id=None, camera_width=None, camera_height=None, camera_framerate=None, rtsp_latency=None):
     normalized = normalize_config(config)
     source = copy.deepcopy(normalized.get("source", {}))
     if source_type:
@@ -264,6 +279,8 @@ def set_source(config, source_type=None, rtsp_url=None, video_path=None, camera_
         source["rtsp_url"] = str(rtsp_url).strip()
     if video_path is not None:
         source["video_path"] = str(video_path).strip()
+    if video_loop is not None:
+        source["video_loop"] = _normalize_bool(video_loop, True)
     if camera_id not in (None, ""):
         source["camera_id"] = int(camera_id)
     if camera_width not in (None, ""):
