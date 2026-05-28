@@ -31,9 +31,24 @@
     .btn.secondary { background: #fff; color: var(--text); border-color: #c6d0db; }
     .btn.danger { background: var(--danger); border-color: #931b25; }
     .btn.icon { min-width: 38px; padding: 0 10px; }
+    .btn:disabled { opacity: .48; cursor: not-allowed; }
+    .control-group { display: inline-flex; align-items: stretch; }
+    .control-group form { display: contents; }
+    .control-group .btn { border-radius: 0; min-width: 72px; }
+    .control-group form:first-child .btn { border-top-left-radius: 8px; border-bottom-left-radius: 8px; }
+    .control-group form:last-child .btn { border-top-right-radius: 8px; border-bottom-right-radius: 8px; margin-left: -1px; }
     .pill { display: inline-flex; align-items: center; min-height: 28px; border-radius: 999px; padding: 0 10px; font-size: 12px; font-weight: 800; background: #e8edf2; color: #415164; }
     .pill.running { color: #075e3c; background: #dff3e9; }
     .pill.stopped { color: #8a1f2b; background: #f8dfe3; }
+    .pill.error { color: #8a1f2b; background: #f8dfe3; }
+    .online-status { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: center; }
+    .online-field { min-width: 0; }
+    .online-field small { display: block; color: var(--muted); font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; }
+    .online-field strong { display: block; margin-top: 5px; font-size: 15px; overflow-wrap: anywhere; }
+    .online-state { display: inline-flex; align-items: center; min-height: 30px; border-radius: 999px; padding: 0 11px; font-size: 13px; font-weight: 850; }
+    .online-state.running { color: #075e3c; background: #dff3e9; }
+    .online-state.paused { color: #6b4a05; background: #fff1c7; }
+    .online-state.error { color: #8a1f2b; background: #f8dfe3; }
     .grid { display: grid; grid-template-columns: minmax(360px, 430px) minmax(0, 1fr); gap: 16px; align-items: start; }
     .stack { display: grid; gap: 16px; }
     .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 16px; box-shadow: var(--shadow); }
@@ -102,8 +117,15 @@
     .modal-head { display: flex; justify-content: flex-end; padding: 10px; background: #0d141c; }
     .modal-viewer { height: calc(96dvh - 58px); display: grid; place-items: center; padding: 10px; overflow: hidden; }
     .modal-viewer .preview-frame { max-width: 100%; max-height: 100%; }
-    @media (max-width: 1040px) { .grid, .split { grid-template-columns: 1fr; } .metrics { grid-template-columns: repeat(2, 1fr); } }
-    @media (max-width: 620px) { .page { padding: 12px; } .topbar, .actions { align-items: stretch; } .topbar { display: grid; } .actions form, .actions .btn { width: 100%; } .metrics, .two { grid-template-columns: 1fr; } .debug-grid { grid-template-columns: 1fr; } .source-tabs { grid-template-columns: 1fr; } }
+    .restart-dialog { width: min(92vw, 540px); background: #fff; color: var(--text); }
+    .restart-dialog .modal-head { justify-content: space-between; align-items: center; color: var(--text); background: #fff7ed; border-bottom: 1px solid #fed7aa; }
+    .restart-dialog h2 { margin: 0; font-size: 15px; color: #9a3412; text-transform: uppercase; letter-spacing: .06em; }
+    .restart-body { padding: 16px; }
+    .restart-body p { margin: 0 0 12px; line-height: 1.45; }
+    .restart-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 0 16px 16px; }
+    .restart-state { margin-top: 10px; color: var(--muted); font-size: 13px; font-weight: 800; }
+    @media (max-width: 1040px) { .grid, .split { grid-template-columns: 1fr; } .metrics { grid-template-columns: repeat(2, 1fr); } .online-status { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 620px) { .page { padding: 12px; } .topbar, .actions { align-items: stretch; } .topbar { display: grid; } .actions form, .actions .btn, .control-group { width: 100%; } .control-group .btn { flex: 1; } .metrics, .two, .online-status { grid-template-columns: 1fr; } .debug-grid { grid-template-columns: 1fr; } .source-tabs { grid-template-columns: 1fr; } }
   </style>
 </head>
 <body class="{% if active_mode == 'PARALLEL' %}parallel-mode{% endif %}">
@@ -117,8 +139,11 @@
         <span id="run-pill" class="pill {{ 'running' if running else 'stopped' }}" data-i18n-state="{{ 'running' if running else 'stopped' }}">{{ 'RUNNING' if running else 'STOPPED' }}</span>
         <button class="btn secondary" id="debug-toggle" type="button" aria-pressed="false"></button>
         <button class="btn secondary" id="lang-btn" type="button">EN</button>
-        <form method="post" action="{{ url_for('start') }}"><button class="btn" type="submit" data-i18n="start">Start</button></form>
-        <form method="post" action="{{ url_for('stop') }}"><button class="btn danger" type="submit" data-i18n="stop">Stop</button></form>
+        <div class="control-group" aria-label="Pipeline controls">
+          <form method="post" action="{{ url_for('start') }}"><button id="start-btn" class="btn" type="submit" data-i18n="start" {% if running %}disabled{% endif %}>Start</button></form>
+          <form method="post" action="{{ url_for('stop') }}"><button id="stop-btn" class="btn danger" type="submit" data-i18n="stop" {% if not running %}disabled{% endif %}>Stop</button></form>
+        </div>
+        <button id="restart-flask" class="btn danger" type="button" data-i18n="forceRestart">強制重啟</button>
       </div>
     </header>
 
@@ -216,6 +241,12 @@
           <div class="viewer"><div class="preview-frame"><img id="live-img" src="{{ url_for('latest_frame') }}?t={{ range(1, 999999999)|random }}" alt="live stream"><div class="parallel-labels" aria-hidden="true"><span class="parallel-label tl" data-i18n="parallelObject">Object Detection</span><span class="parallel-label tr" data-i18n="parallelClassification">Classification</span><span class="parallel-label bl" data-i18n="parallelPose">Pose Detection</span><span class="parallel-label br" data-i18n="parallelSegmentation">Segmentation</span></div></div></div>
         </section>
 
+        <section class="card online-status">
+          <div class="online-field"><small data-i18n="currentMode">使用功能</small><strong id="online-mode">-</strong></div>
+          <div class="online-field"><small data-i18n="currentSource">來源</small><strong id="online-source">-</strong></div>
+          <div class="online-field"><small data-i18n="currentState">狀態</small><strong id="online-state" class="online-state paused">-</strong></div>
+        </section>
+
         <section class="metrics">
           <div class="metric"><small data-i18n="pipeline">Pipeline</small><strong id="pipeline-state">-</strong></div>
           <div class="metric"><small data-i18n="frames">Frames</small><strong id="frame-count">0</strong></div>
@@ -277,10 +308,23 @@
     <div class="modal-viewer"><div class="preview-frame"><img id="modal-img" src="" alt="large live stream"><div class="parallel-labels" aria-hidden="true"><span class="parallel-label tl" data-i18n="parallelObject">Object Detection</span><span class="parallel-label tr" data-i18n="parallelClassification">Classification</span><span class="parallel-label bl" data-i18n="parallelPose">Pose Detection</span><span class="parallel-label br" data-i18n="parallelSegmentation">Segmentation</span></div></div></div>
   </dialog>
 
+  <dialog id="restart-dialog" class="restart-dialog">
+    <div class="modal-head"><h2 data-i18n="restartWarningTitle">警告</h2><button id="cancel-restart-x" class="btn secondary" type="button" data-i18n="close">Close</button></div>
+    <div class="restart-body">
+      <p data-i18n="restartWarningBody">這會中斷目前串流與所有連線，並重新啟動整個 Flask 服務。</p>
+      <p data-i18n="restartWarningConfirm">請確認現在沒有正在進行的重要操作。</p>
+      <div id="restart-state" class="restart-state" aria-live="polite"></div>
+    </div>
+    <div class="restart-actions">
+      <button id="cancel-restart" class="btn secondary" type="button" data-i18n="cancel">取消</button>
+      <button id="confirm-restart" class="btn danger" type="button" data-i18n="confirmRestart">確認重啟</button>
+    </div>
+  </dialog>
+
   <script>
     const i18n = {
-      zh: {appTitle:'RTSP AI 儀表板', appSubtitle:'Qualcomm IM SDK 影像分析工作台', start:'啟動', stop:'停止', mode:'功能模式', source:'來源', video:'影片', camera:'本地 Camera', rtspUrl:'RTSP URL', latency:'延遲 ms', videoFile:'影片檔案', selectVideo:'選擇影片', cameraId:'Camera ID', framerate:'幀率', width:'寬度', height:'高度', applySource:'套用來源', uploadVideo:'上傳影片', singlePlayback:'單次播放', upload:'上傳', rtspScan:'RTSP 掃描', scan:'掃描', liveView:'即時畫面', pipeline:'Pipeline', frames:'畫面數', metadata:'Metadata', eventsToday:'今日事件', events:'事件', time:'時間', class:'類別', confidence:'信心值', snapshot:'截圖', close:'關閉', running:'運行中', stopped:'已停止', scanning:'掃描中...', noRtsp:'沒有找到 RTSP port', debug:'除錯', refresh:'重新整理', copyDebug:'複製 Debug', copied:'已複製', copyFailed:'無法自動複製，已選取文字', activeMode:'模式', frameAge:'畫面延遲', lastFrame:'最後畫面', frameSize:'畫面 bytes', busType:'Bus 類型', busSource:'Bus 來源', error:'錯誤', lastBus:'最後 bus 訊息', pipelineLaunch:'Pipeline 字串', sourceConfig:'來源設定', statusJson:'Status JSON', previewFps:'預覽 FPS', previewSettings:'Web 預覽 FPS', videoPreviewFps:'影片 FPS', rtspPreviewFps:'RTSP FPS', heavyPreviewFps:'重模式 FPS', applyPreview:'套用 FPS', parallelObject:'物件偵測', parallelClassification:'分類', parallelPose:'姿態偵測', parallelSegmentation:'語意分割', clearEvents:'清除', clearEventsFailed:'清除失敗', clearEventsConfirm:'確定要清除所有事件紀錄？', showDebug:'顯示 Debug', hideDebug:'隱藏 Debug', showMore:'顯示更多'},
-      en: {appTitle:'RTSP AI Dashboard', appSubtitle:'Qualcomm IM SDK video analytics workspace', start:'Start', stop:'Stop', mode:'Mode', source:'Source', video:'Video', camera:'Local Camera', rtspUrl:'RTSP URL', latency:'Latency ms', videoFile:'Video file', selectVideo:'Select video', cameraId:'Camera ID', framerate:'Framerate', width:'Width', height:'Height', applySource:'Apply Source', uploadVideo:'Upload video', singlePlayback:'Single playback', upload:'Upload', rtspScan:'RTSP Scan', scan:'Scan', liveView:'Live View', pipeline:'Pipeline', frames:'Frames', metadata:'Metadata', eventsToday:'Events Today', events:'Events', time:'Time', class:'Class', confidence:'Confidence', snapshot:'Snapshot', close:'Close', running:'RUNNING', stopped:'STOPPED', scanning:'Scanning...', noRtsp:'No open RTSP ports', debug:'Debug', refresh:'Refresh', copyDebug:'Copy Debug', copied:'Copied', copyFailed:'Auto copy failed; text selected', activeMode:'Mode', frameAge:'Frame age', lastFrame:'Last frame', frameSize:'Frame bytes', busType:'Bus type', busSource:'Bus source', error:'Error', lastBus:'Last bus message', pipelineLaunch:'Pipeline launch', sourceConfig:'Source config', statusJson:'Status JSON', previewFps:'Preview FPS', previewSettings:'Web Preview FPS', videoPreviewFps:'Video FPS', rtspPreviewFps:'RTSP FPS', heavyPreviewFps:'Heavy Mode FPS', applyPreview:'Apply FPS', parallelObject:'Object Detection', parallelClassification:'Classification', parallelPose:'Pose Detection', parallelSegmentation:'Segmentation', clearEvents:'Clear', clearEventsFailed:'Clear failed', clearEventsConfirm:'Clear all event records?', showDebug:'Show Debug', hideDebug:'Hide Debug', showMore:'Show more'}
+      zh: {appTitle:'RTSP AI 儀表板', appSubtitle:'Qualcomm IM SDK 影像分析工作台', start:'啟動', stop:'停止', mode:'功能模式', source:'來源', video:'影片', camera:'本地 Camera', rtspUrl:'RTSP URL', latency:'延遲 ms', videoFile:'影片檔案', selectVideo:'選擇影片', cameraId:'Camera ID', framerate:'幀率', width:'寬度', height:'高度', applySource:'套用來源', uploadVideo:'上傳影片', singlePlayback:'單次播放', upload:'上傳', rtspScan:'RTSP 掃描', scan:'掃描', liveView:'即時畫面', pipeline:'Pipeline', frames:'畫面數', metadata:'Metadata', eventsToday:'今日事件', events:'事件', time:'時間', class:'類別', confidence:'信心值', snapshot:'截圖', close:'關閉', running:'運行中', stopped:'已停止', scanning:'掃描中...', noRtsp:'沒有找到 RTSP port', debug:'除錯', refresh:'重新整理', copyDebug:'複製 Debug', copied:'已複製', copyFailed:'無法自動複製，已選取文字', activeMode:'模式', frameAge:'畫面延遲', lastFrame:'最後畫面', frameSize:'畫面 bytes', busType:'Bus 類型', busSource:'Bus 來源', error:'錯誤', lastBus:'最後 bus 訊息', pipelineLaunch:'Pipeline 字串', sourceConfig:'來源設定', statusJson:'Status JSON', previewFps:'預覽 FPS', previewSettings:'Web 預覽 FPS', videoPreviewFps:'影片 FPS', rtspPreviewFps:'RTSP FPS', heavyPreviewFps:'重模式 FPS', applyPreview:'套用 FPS', parallelObject:'物件偵測', parallelClassification:'分類', parallelPose:'姿態偵測', parallelSegmentation:'語意分割', clearEvents:'清除', clearEventsFailed:'清除失敗', clearEventsConfirm:'確定要清除所有事件紀錄？', showDebug:'顯示 Debug', hideDebug:'隱藏 Debug', showMore:'顯示更多', currentMode:'使用功能', currentSource:'來源', currentState:'狀態', paused:'暫停', forceRestart:'強制重啟', restartWarningTitle:'警告', restartWarningBody:'這會中斷目前串流與所有連線，並重新啟動整個 Flask 服務。', restartWarningConfirm:'請確認現在沒有正在進行的重要操作。', cancel:'取消', confirmRestart:'確認重啟', restarting:'正在重啟 Flask...', restartFailed:'重啟失敗'},
+      en: {appTitle:'RTSP AI Dashboard', appSubtitle:'Qualcomm IM SDK video analytics workspace', start:'Start', stop:'Stop', mode:'Mode', source:'Source', video:'Video', camera:'Local Camera', rtspUrl:'RTSP URL', latency:'Latency ms', videoFile:'Video file', selectVideo:'Select video', cameraId:'Camera ID', framerate:'Framerate', width:'Width', height:'Height', applySource:'Apply Source', uploadVideo:'Upload video', singlePlayback:'Single playback', upload:'Upload', rtspScan:'RTSP Scan', scan:'Scan', liveView:'Live View', pipeline:'Pipeline', frames:'Frames', metadata:'Metadata', eventsToday:'Events Today', events:'Events', time:'Time', class:'Class', confidence:'Confidence', snapshot:'Snapshot', close:'Close', running:'RUNNING', stopped:'STOPPED', scanning:'Scanning...', noRtsp:'No open RTSP ports', debug:'Debug', refresh:'Refresh', copyDebug:'Copy Debug', copied:'Copied', copyFailed:'Auto copy failed; text selected', activeMode:'Mode', frameAge:'Frame age', lastFrame:'Last frame', frameSize:'Frame bytes', busType:'Bus type', busSource:'Bus source', error:'Error', lastBus:'Last bus message', pipelineLaunch:'Pipeline launch', sourceConfig:'Source config', statusJson:'Status JSON', previewFps:'Preview FPS', previewSettings:'Web Preview FPS', videoPreviewFps:'Video FPS', rtspPreviewFps:'RTSP FPS', heavyPreviewFps:'Heavy Mode FPS', applyPreview:'Apply FPS', parallelObject:'Object Detection', parallelClassification:'Classification', parallelPose:'Pose Detection', parallelSegmentation:'Segmentation', clearEvents:'Clear', clearEventsFailed:'Clear failed', clearEventsConfirm:'Clear all event records?', showDebug:'Show Debug', hideDebug:'Hide Debug', showMore:'Show more', currentMode:'Mode in use', currentSource:'Source', currentState:'State', paused:'PAUSED', forceRestart:'Force Restart', restartWarningTitle:'Warning', restartWarningBody:'This interrupts the current stream and all connections, then restarts the Flask service.', restartWarningConfirm:'Confirm that no important operation is currently running.', cancel:'Cancel', confirmRestart:'Confirm Restart', restarting:'Restarting Flask...', restartFailed:'Restart failed'}
     };
     let lang = localStorage.getItem('lang') || 'zh';
     const runPill = document.getElementById('run-pill');
@@ -329,6 +373,8 @@
       runPill.dataset.i18nState = state;
       runPill.textContent = i18n[lang][state] || state;
       runPill.className = 'pill ' + (state === 'running' ? 'running' : 'stopped');
+      document.getElementById("start-btn").disabled = state === "running";
+      document.getElementById("stop-btn").disabled = state !== "running";
     }
 
     function fpsToInterval(fps, fallback) {
@@ -344,11 +390,34 @@
       previewIntervalMs = heavy ? fpsToInterval(config.heavy, 200) : fpsToInterval(source.type === 'video' ? config.video : config.rtsp, source.type === 'video' ? 50 : 80);
     }
 
+    function formatSource(source) {
+      source = source || {};
+      if (source.type === "video") return "Video: " + (source.video_path || "-");
+      if (source.type === "camera") return "Camera: " + (source.camera_id || 0);
+      return "RTSP: " + (source.rtsp_url || "-");
+    }
+
+    function onlineStateKey(status) {
+      const pipelineState = String(status.pipeline_state || "").toUpperCase();
+      if (pipelineState === "ERROR" || status.last_error_message || status.model_switch_error) return "error";
+      return status.running ? "running" : "paused";
+    }
+
+    function renderOnlineStatus(status) {
+      const state = onlineStateKey(status);
+      const stateElement = document.getElementById("online-state");
+      document.getElementById("online-mode").textContent = status.active_model_name || status.active_mode || "-";
+      document.getElementById("online-source").textContent = formatSource(status.source);
+      stateElement.textContent = i18n[lang][state] || state;
+      stateElement.className = "online-state " + state;
+    }
+
     async function refreshStatus() {
       try {
         const statusRes = await fetch('/status', {cache:'no-store'});
         const status = await statusRes.json();
-        updateRunPill(status.running ? 'running' : 'stopped');
+        renderOnlineStatus(status);
+        updateRunPill(status.running ? "running" : "stopped");
         document.body.classList.toggle('parallel-mode', status.active_mode === 'PARALLEL');
         document.getElementById('pipeline-state').textContent = status.pipeline_state || '-';
         document.getElementById('frame-count').textContent = status.frame_count || 0;
@@ -357,6 +426,13 @@
         renderDebug(status);
       } catch (err) {
         document.getElementById('pipeline-state').textContent = 'OFFLINE';
+        const stateElement = document.getElementById("online-state");
+        document.getElementById("online-mode").textContent = "-";
+        document.getElementById("online-source").textContent = "-";
+        stateElement.textContent = i18n[lang].error || "ERROR";
+        stateElement.className = "online-state error";
+        document.getElementById("start-btn").disabled = false;
+        document.getElementById("stop-btn").disabled = true;
       }
     }
     function renderDebug(status) {
@@ -533,6 +609,34 @@
       modalImg.src = button.dataset.snapshotSrc;
       dialog.showModal();
       requestAnimationFrame(fitPreviewFrames);
+    });
+
+    const restartDialog = document.getElementById("restart-dialog");
+    const restartState = document.getElementById("restart-state");
+    const confirmRestart = document.getElementById("confirm-restart");
+    function closeRestartDialog() {
+      restartDialog.close();
+      restartState.textContent = "";
+      confirmRestart.disabled = false;
+    }
+    document.getElementById("restart-flask").addEventListener("click", () => {
+      restartState.textContent = "";
+      confirmRestart.disabled = false;
+      restartDialog.showModal();
+    });
+    document.getElementById("cancel-restart").addEventListener("click", closeRestartDialog);
+    document.getElementById("cancel-restart-x").addEventListener("click", closeRestartDialog);
+    confirmRestart.addEventListener("click", async () => {
+      confirmRestart.disabled = true;
+      restartState.textContent = i18n[lang].restarting;
+      try {
+        const res = await fetch("/admin/restart", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({confirm:true})});
+        if (!res.ok) throw new Error(i18n[lang].restartFailed);
+        window.setTimeout(() => window.location.reload(), 2500);
+      } catch (err) {
+        restartState.textContent = err.message || i18n[lang].restartFailed;
+        confirmRestart.disabled = false;
+      }
     });
 
     document.getElementById("refresh-debug").addEventListener("click", refreshStatus);

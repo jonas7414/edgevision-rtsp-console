@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
 
+from __future__ import annotations
+
+import os
+import sys
 import threading
 import time
 from pathlib import Path
@@ -72,6 +76,21 @@ def _payload_bool(value, default=False):
     return str(value).strip().lower() in ("1", "true", "yes", "on")
 
 
+def _restart_process():
+    try:
+        worker.stop()
+    finally:
+        sys.stdout.flush()
+        sys.stderr.flush()
+        os.execv(sys.executable, [sys.executable] + sys.argv)
+
+
+def _schedule_restart(delay=0.5):
+    timer = threading.Timer(delay, _restart_process)
+    timer.daemon = True
+    timer.start()
+
+
 @app.route("/")
 def index():
     recent_events = get_recent_events(10, db_path=db_path)
@@ -140,6 +159,12 @@ def stop():
     if request.is_json:
         return jsonify(worker.get_status())
     return redirect(url_for("index"))
+
+
+@app.route("/admin/restart", methods=["POST"])
+def restart_flask():
+    _schedule_restart()
+    return jsonify({"ok": True, "restarting": True})
 
 
 @app.route("/api/modes")
