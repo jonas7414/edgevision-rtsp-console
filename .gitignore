@@ -27,4 +27,4 @@ static/snapshots/*.jpg
 static/snapshots/*.svg
 
 .codex/
-
+.config_versions/

@@ -78,6 +78,7 @@ class GstWorker:
         self.last_event_snapshot = None
         self.last_event_error = None
         self.last_event_by_class = {}
+        self.last_snapshot_by_key = {}
         self.pipeline_description = None
         self.bus_messages = []
         self.last_bus_message = None
@@ -103,6 +104,7 @@ class GstWorker:
         self.snapshot_dir_config = self.config.get("snapshot_dir", "static/snapshots")
         self.snapshot_dir = self._resolve_project_path(self.snapshot_dir_config)
         self.event_cooldown_seconds = float(self.config.get("event_cooldown_seconds", 2.0))
+        self.snapshot_interval_seconds = float(self.config.get("snapshot_interval_seconds", self.event_cooldown_seconds))
         self.max_events_per_metadata = int(self.config.get("max_events_per_metadata", 20))
 
     def update_config(self, config):
@@ -235,6 +237,9 @@ class GstWorker:
                 "confidence_threshold": self.confidence_threshold,
                 "source": self.source,
                 "preview_fps_config": self.config.get("preview_fps", {}),
+                "enable_snapshot": self.enable_snapshot,
+                "active_mode_snapshot_enabled": self._active_mode_snapshot_enabled(),
+                "snapshot_interval_seconds": self.snapshot_interval_seconds,
                 "model_switch_error": self.model_switch_error,
                 "pipeline_description": self._truncate_text(self.pipeline_description, 4000),
                 "last_bus_message": self._make_json_safe(self.last_bus_message),
@@ -282,6 +287,7 @@ class GstWorker:
                         self.last_event_snapshot = None
                         self.last_event_error = None
                         self.last_event_by_class = {}
+                        self.last_snapshot_by_key = {}
                         self.bus_messages = []
                         self.last_bus_message = None
                     self.last_error_message = None
@@ -403,7 +409,7 @@ class GstWorker:
         rtsp_protocol = " protocols=tcp" if self.active_profile.get("mode_id") in ("POSE_DETECTION", "SEGMENTATION", "PARALLEL") else ""
         return (
             f"rtspsrc location={_prop(self.source.get('rtsp_url', ''))}{rtsp_protocol} latency={latency} ! queue ! "
-            "rtph264depay ! video/x-h264,colorimetry=bt709 ! h264parse config-interval=1 ! "
+            "rtph264depay ! h264parse config-interval=1 ! "
             "v4l2h264dec capture-io-mode=dmabuf output-io-mode=dmabuf ! "
             "video/x-raw,format=NV12 ! queue ! tee name=split"
         )
@@ -460,7 +466,7 @@ class GstWorker:
         if self.config.get("enable_flask_stream", True) and self.active_profile.get("mode_id") not in ("POSE_DETECTION", "SEGMENTATION", "PARALLEL"):
             branches.append(
                 "displaytee. ! queue leaky=downstream max-size-buffers=2 max-size-bytes=0 max-size-time=0 ! "
-                "qtivtransform ! video/x-raw,format=BGRA ! videoconvert ! video/x-raw,format=RGB ! jpegenc ! appsink name=appsink emit-signals=true sync=false max-buffers=1 drop=true"
+                "qtivtransform ! video/x-raw,format=BGRA ! videoconvert ! video/x-raw,format=BGR ! jpegenc ! appsink name=appsink emit-signals=true sync=false max-buffers=1 drop=true"
             )
         return " ".join(branches)
 
@@ -480,7 +486,7 @@ class GstWorker:
         if self.config.get("enable_flask_stream", True):
             branches.append(
                 "displaytee. ! queue leaky=downstream max-size-buffers=1 max-size-bytes=0 max-size-time=0 ! "
-                "qtivtransform ! video/x-raw,format=BGRA ! videoconvert ! video/x-raw,format=RGB ! jpegenc ! appsink name=appsink emit-signals=true sync=false max-buffers=1 drop=true"
+                "qtivtransform ! video/x-raw,format=BGRA ! videoconvert ! video/x-raw,format=BGR ! jpegenc ! appsink name=appsink emit-signals=true sync=false max-buffers=1 drop=true"
             )
         return " ".join(branches)
 
@@ -496,7 +502,7 @@ class GstWorker:
             return ""
         return (
             "split. ! queue leaky=downstream max-size-buffers=1 max-size-bytes=0 max-size-time=0 ! "
-            "qtivtransform ! video/x-raw,format=BGRA ! videoconvert ! video/x-raw,format=RGB ! jpegenc ! "
+            "qtivtransform ! video/x-raw,format=BGRA ! videoconvert ! video/x-raw,format=BGR ! jpegenc ! "
             "appsink name=appsink emit-signals=true sync=false max-buffers=1 drop=true"
         )
 
@@ -525,7 +531,7 @@ class GstWorker:
         return " ".join([
             source,
             self._video_clock_branch(),
-            "split. !", self._inference_queue(), "! qtivcomposer name=composer background=0 sink_0::position=\"<0, 0>\" sink_0::dimensions=\"<1280, 720>\" sink_1::position=\"<0, 0>\" sink_1::dimensions=\"<1280, 720>\" sink_1::alpha=0.55",
+            "split. !", self._inference_queue(), "! qtivcomposer name=composer background=0 sink_0::position=\"<0, 0>\" sink_0::dimensions=\"<1280, 720>\" sink_1::position=\"<0, 0>\" sink_1::dimensions=\"<1280, 720>\" sink_1::alpha=0.25",
             "composer. ! queue leaky=downstream max-size-buffers=2 max-size-bytes=0 max-size-time=0 !", self._heavy_display_launch(),
             "split. !", self._inference_queue(), "! qtimlvconverter ! queue !", self._delegate_launch(profile["model_path"]), "! queue !",
             self._postprocess_launch(profile, "segmentation"), "! video/x-raw,format=BGRA,width=256,height=144 ! queue leaky=downstream max-size-buffers=1 max-size-bytes=0 max-size-time=0 ! composer.",
@@ -586,7 +592,7 @@ class GstWorker:
             "sink_5::position=\"<0, 540>\" sink_5::dimensions=\"<180, 360>\" "
             "sink_6::position=\"<780, 540>\" sink_6::dimensions=\"<180, 360>\" "
             "sink_7::position=\"<960, 540>\" sink_7::dimensions=\"<960, 540>\" "
-            "sink_8::position=\"<960, 540>\" sink_8::dimensions=\"<960, 540>\" sink_8::alpha=0.5"
+            "sink_8::position=\"<960, 540>\" sink_8::dimensions=\"<960, 540>\" sink_8::alpha=0.25"
         )
         detection_settings = _settings(object_profile.get("confidence_threshold") or 75.0)
         pose_detection_post = " ".join([
@@ -647,6 +653,7 @@ class GstWorker:
                     self.preview_fps = (len(self.frame_timestamps) - 1) / elapsed
             self.latest_frame_size = len(jpeg_bytes)
             self.last_frame_time = frame_time
+        self.maybe_insert_frame_snapshot_event()
         return Gst.FlowReturn.OK
 
     def _on_metadata_sample(self, sink):
@@ -702,13 +709,15 @@ class GstWorker:
         return events
 
     def save_snapshot(self, event):
-        if not self.enable_snapshot:
+        if not self._active_mode_snapshot_enabled():
+            return None
+        class_name = event.get("class_name") or "unknown"
+        if not self._snapshot_interval_ready(class_name):
             return None
         with self.frame_lock:
             jpeg_bytes = self.latest_jpeg
         if jpeg_bytes is None:
             return None
-        class_name = event.get("class_name") or "unknown"
         safe_class = re.sub(r"[^A-Za-z0-9_-]+", "_", class_name).strip("_") or "unknown"
         try:
             self.snapshot_dir.mkdir(parents=True, exist_ok=True)
@@ -720,6 +729,7 @@ class GstWorker:
                 filename = f"{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S_%f')}_{safe_class}.jpg"
                 path = self.snapshot_dir / filename
                 path.write_bytes(jpeg_bytes)
+            self._mark_snapshot_written(class_name)
             return self._relative_project_path(path)
         except Exception as exc:
             with self._state_lock:
@@ -752,6 +762,51 @@ class GstWorker:
             f'  <text x="{x + 6}" y="{label_y}" fill="#ffffff" font-family="Arial, sans-serif" font-size="14" font-weight="700">{label}</text>\n'
             '</svg>\n'
         )
+
+    def _active_mode_snapshot_enabled(self):
+        if not self.enable_snapshot:
+            return False
+        mode_id = self.active_profile.get("mode_id")
+        mode_profile = self.config.get("modes", {}).get(mode_id, self.active_profile)
+        return bool(mode_profile.get("enable_snapshot", True))
+
+    def _snapshot_key(self, class_name):
+        return (self.active_profile.get("mode_id") or "unknown", class_name or "unknown")
+
+    def _snapshot_interval_ready(self, class_name):
+        interval = max(0.0, float(self.snapshot_interval_seconds or 0.0))
+        if interval <= 0:
+            return True
+        key = self._snapshot_key(class_name)
+        with self._state_lock:
+            last_time = self.last_snapshot_by_key.get(key)
+        return last_time is None or time.time() - last_time >= interval
+
+    def _mark_snapshot_written(self, class_name):
+        key = self._snapshot_key(class_name)
+        with self._state_lock:
+            self.last_snapshot_by_key[key] = time.time()
+
+    def _frame_snapshot_modes(self):
+        return {"CLASSIFICATION", "POSE_DETECTION", "SEGMENTATION", "PARALLEL"}
+
+    def maybe_insert_frame_snapshot_event(self):
+        mode_id = self.active_profile.get("mode_id")
+        if mode_id not in self._frame_snapshot_modes():
+            return False
+        class_name = self.active_model_name or mode_id or "frame"
+        if not self._active_mode_snapshot_enabled() or not self._snapshot_interval_ready(class_name):
+            return False
+        event = {
+            "class_name": class_name,
+            "confidence": None,
+            "x": None,
+            "y": None,
+            "width": None,
+            "height": None,
+        }
+        raw_metadata = self.latest_metadata_raw or ""
+        return self.maybe_insert_detection_event(event, raw_metadata)
 
     def maybe_insert_detection_event(self, event, raw_metadata):
         class_name = event.get("class_name") or "unknown"

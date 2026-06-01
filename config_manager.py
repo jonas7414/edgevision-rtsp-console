@@ -17,6 +17,7 @@ MODE_DEFAULTS = {
         "confidence_threshold": 75.0,
         "results": 4,
         "metadata_events": True,
+        "enable_snapshot": True,
         "description": "Detect objects and parse JSON metadata events.",
         "description_zh": "偵測物件並解析 JSON metadata events。",
     },
@@ -29,6 +30,7 @@ MODE_DEFAULTS = {
         "confidence_threshold": 40.0,
         "results": 2,
         "metadata_events": False,
+        "enable_snapshot": True,
         "description": "Classify the scene and keep metadata parsing disabled.",
         "description_zh": "分類影像場景，不啟用 metadata parser。",
     },
@@ -42,6 +44,7 @@ MODE_DEFAULTS = {
         "confidence_threshold": None,
         "results": 2,
         "metadata_events": False,
+        "enable_snapshot": True,
         "description": "Run HRNet pose detection overlay.",
         "description_zh": "執行 HRNet 姿態偵測 overlay。",
     },
@@ -54,6 +57,7 @@ MODE_DEFAULTS = {
         "confidence_threshold": None,
         "results": None,
         "metadata_events": False,
+        "enable_snapshot": True,
         "description": "Run semantic segmentation overlay.",
         "description_zh": "執行語意分割 overlay。",
     },
@@ -61,6 +65,7 @@ MODE_DEFAULTS = {
         "display_name": "Parallel Inference",
         "display_name_zh": "並行推論",
         "metadata_events": False,
+        "enable_snapshot": True,
         "description": "Run object detection, classification, pose detection, and segmentation side by side.",
         "description_zh": "以四分割畫面同時執行物件偵測、分類、姿態偵測與分割。",
         "object_detection": {
@@ -120,6 +125,7 @@ TOP_LEVEL_DEFAULTS = {
     "enable_snapshot": True,
     "snapshot_dir": "static/snapshots",
     "event_cooldown_seconds": 2.0,
+    "snapshot_interval_seconds": 10.0,
     "max_events_per_metadata": 20,
     "flask_host": "0.0.0.0",
     "flask_port": 5000,
@@ -159,6 +165,11 @@ def normalize_config(config):
         normalized.setdefault(key, copy.deepcopy(value))
 
     normalized["active_mode"] = _normalize_mode_id(normalized.get("active_mode") or normalized.get("active_model"))
+    normalized["enable_snapshot"] = _normalize_bool(normalized.get("enable_snapshot"), True)
+    normalized["snapshot_interval_seconds"] = _normalize_nonnegative_float(
+        normalized.get("snapshot_interval_seconds"),
+        TOP_LEVEL_DEFAULTS["snapshot_interval_seconds"],
+    )
 
     source = normalized.get("source") if isinstance(normalized.get("source"), dict) else {}
     if normalized.get("rtsp_url") and not source.get("rtsp_url"):
@@ -184,6 +195,7 @@ def normalize_config(config):
                 profile.update(incoming_modes[incoming_key])
             if incoming_key in incoming_models and isinstance(incoming_models[incoming_key], dict):
                 profile.update(_legacy_profile(incoming_models[incoming_key]))
+        profile["enable_snapshot"] = _normalize_bool(profile.get("enable_snapshot"), defaults.get("enable_snapshot", True))
         profile["mode_id"] = mode_id
         modes[mode_id] = profile
     normalized["modes"] = modes
@@ -215,6 +227,14 @@ def _normalize_bool(value, default=False):
     if text in ("0", "false", "no", "off"):
         return False
     return bool(default)
+
+
+def _normalize_nonnegative_float(value, default):
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        number = float(default)
+    return max(0.0, number)
 
 
 def _normalize_mode_id(mode_id):

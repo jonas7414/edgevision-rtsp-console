@@ -1,0 +1,111 @@
+{
+  "active_mode": "PARALLEL",
+  "source": {
+    "type": "rtsp",
+    "rtsp_url": "rtsp://192.168.7.161/ch01/1",
+    "rtsp_latency": 100,
+    "video_path": "static/uploads/videos/worker-zone-detection.mp4",
+    "video_loop": true,
+    "camera_id": 0,
+    "camera_width": 1280,
+    "camera_height": 720,
+    "camera_framerate": "30/1"
+  },
+  "enable_wayland_display": true,
+  "enable_flask_stream": true,
+  "enable_event_db": true,
+  "db_path": "events.db",
+  "enable_snapshot": true,
+  "snapshot_dir": "static/snapshots",
+  "event_cooldown_seconds": 2.0,
+  "max_events_per_metadata": 20,
+  "flask_host": "0.0.0.0",
+  "flask_port": 5000,
+  "upload_dir": "static/uploads/videos",
+  "rtsp_scan_subnet": "",
+  "preview_fps": {
+    "video": 20,
+    "rtsp": 12,
+    "heavy": 5
+  },
+  "modes": {
+    "OBJECT_DETECTION": {
+      "display_name": "Object Detection",
+      "model_path": "/etc/models/yolox_quantized.tflite",
+      "label_path": "/etc/labels/yolox.json",
+      "module": "yolov8",
+      "confidence_threshold": 75.0,
+      "results": 4,
+      "metadata_events": true,
+      "description": "Detect objects and parse JSON metadata events.",
+      "enable_snapshot": true
+    },
+    "CLASSIFICATION": {
+      "display_name": "Classification",
+      "model_path": "/etc/models/inception_v3_quantized.tflite",
+      "label_path": "/etc/labels/classification.json",
+      "module": "mobilenet-softmax",
+      "confidence_threshold": 40.0,
+      "results": 2,
+      "metadata_events": false,
+      "description": "Classify the scene and keep metadata parsing disabled.",
+      "enable_snapshot": true
+    },
+    "POSE_DETECTION": {
+      "display_name": "Pose Detection",
+      "model_path": "/etc/models/hrnet_pose_quantized.tflite",
+      "label_path": "/etc/labels/hrnet_pose.json",
+      "settings_path": "/etc/labels/hrnet_pose_settings.json",
+      "module": "hrnet",
+      "confidence_threshold": null,
+      "results": 2,
+      "metadata_events": false,
+      "description": "Run HRNet pose detection overlay.",
+      "enable_snapshot": true
+    },
+    "SEGMENTATION": {
+      "display_name": "Segmentation",
+      "model_path": "/etc/models/deeplabv3_plus_mobilenet_quantized.tflite",
+      "label_path": "/etc/labels/deeplabv3_resnet50.json",
+      "module": "deeplab-argmax",
+      "confidence_threshold": null,
+      "results": null,
+      "metadata_events": false,
+      "description": "Run semantic segmentation overlay.",
+      "enable_snapshot": true
+    },
+    "PARALLEL": {
+      "display_name": "Parallel Inference",
+      "metadata_events": false,
+      "description": "Run object detection, classification, pose detection, and segmentation side by side.",
+      "object_detection": {
+        "model_path": "/etc/models/yolox_quantized.tflite",
+        "label_path": "/etc/labels/yolox.json",
+        "module": "yolov8",
+        "confidence_threshold": 40.0,
+        "results": 10
+      },
+      "classification": {
+        "model_path": "/etc/models/inception_v3_quantized.tflite",
+        "label_path": "/etc/labels/classification.json",
+        "module": "mobilenet-softmax",
+        "confidence_threshold": 40.0,
+        "results": 2
+      },
+      "pose_detection": {
+        "model_path": "/etc/models/hrnet_pose_quantized.tflite",
+        "label_path": "/etc/labels/hrnet_pose.json",
+        "settings_path": "/etc/labels/hrnet_pose_settings.json",
+        "module": "hrnet",
+        "results": 2
+      },
+      "segmentation": {
+        "model_path": "/etc/models/deeplabv3_plus_mobilenet_quantized.tflite",
+        "label_path": "/etc/labels/deeplabv3_resnet50.json",
+        "module": "deeplab-argmax"
+      },
+      "enable_snapshot": true
+    }
+  },
+  "snapshot_interval_seconds": 10.0
+}

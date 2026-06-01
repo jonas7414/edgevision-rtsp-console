@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>模型設定 | RTSP AI Dashboard</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/model_settings.css') }}">
+</head>
+<body>
+  <div class="page">
+    <header class="topbar">
+      <div class="brand">
+        <div class="mark" aria-hidden="true">AI</div>
+        <div>
+          <h1>模型設定</h1>
+          <p class="subtitle">線上調整 config.json、驗證設定，並套用到目前 Runtime。</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <span class="status-chip {% if running %}ok{% else %}warn{% endif %}">{{ '運行中' if running else '已停止' }}</span>
+        <span class="status-chip">{{ active_mode or '未設定模式' }}</span>
+        <a class="btn secondary" href="{{ url_for('events_page') }}">事件管理</a>
+        <a class="btn secondary" href="{{ url_for('index') }}">回到儀表板</a>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <section class="panel" aria-labelledby="file-manager-title">
+        <div class="panel-head">
+          <div>
+            <h2 id="file-manager-title">檔案管理器</h2>
+            <p>瀏覽允許的模型、標籤、影片與設定檔位置。</p>
+          </div>
+        </div>
+        <div class="panel-body stack">
+          <div>
+            <label for="file-root">根目錄</label>
+            {% set root_labels = {'models': '模型', 'labels': '標籤', 'videos': '影片', 'configs': '設定檔'} %}
+            <select id="file-root">
+              {% for root in roots %}
+              <option value="{{ root.key }}">{{ root_labels.get(root.key, root.key) }} - {{ root.path }}{% if not root.exists %} (不存在){% endif %}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="pathbar">
+            <div>
+              <label for="file-path">路徑</label>
+              <input id="file-path" type="text" value="" aria-label="相對檔案管理器路徑">
+            </div>
+            <button id="file-open" class="btn secondary" type="button">開啟</button>
+          </div>
+          <div class="button-row">
+            <button id="file-up" class="btn secondary" type="button">上一層</button>
+            <button id="file-refresh" class="btn secondary" type="button">重新整理</button>
+            <button id="copy-selected" class="btn secondary" type="button" disabled>複製路徑</button>
+          </div>
+          <div class="file-actions" aria-label="檔案操作">
+            <label class="check-row"><input id="file-overwrite" type="checkbox"> 覆寫同名檔案</label>
+            <div class="file-action-row">
+              <div>
+                <label for="file-upload-input">從本機上傳</label>
+                <input id="file-upload-input" type="file">
+              </div>
+              <button id="upload-file" class="btn secondary" type="button">上傳</button>
+            </div>
+            <div>
+              <label for="download-provider">下載來源</label>
+              <select id="download-provider" aria-label="下載來源">
+                <option value="url">URL</option>
+                <option value="huggingface">Hugging Face</option>
+              </select>
+            </div>
+            <div id="download-panel-url" class="download-panel active">
+              <div class="file-action-row">
+                <div>
+                  <label for="download-url">從 URL 下載</label>
+                  <input id="download-url" type="text" placeholder="https://example.com/model.tflite" aria-label="下載 URL">
+                </div>
+                <button id="download-file" class="btn secondary" type="button">下載</button>
+              </div>
+            </div>
+            <div id="download-panel-huggingface" class="download-panel">
+              <div>
+                <label for="hf-repo-id">Hugging Face Repo</label>
+                <input id="hf-repo-id" type="text" placeholder="owner/repo-name" aria-label="Hugging Face repo id">
+              </div>
+              <div>
+                <label for="hf-file-path">Repo 內檔案路徑</label>
+                <input id="hf-file-path" type="text" placeholder="model.tflite 或 subdir/model.onnx" aria-label="Hugging Face file path">
+              </div>
+              <div class="file-action-row">
+                <div>
+                  <label for="hf-revision">Revision</label>
+                  <input id="hf-revision" type="text" value="main" aria-label="Hugging Face revision">
+                </div>
+                <button id="download-file-hf" class="btn secondary" type="button">下載</button>
+              </div>
+              <div>
+                <label for="hf-token">Access token</label>
+                <input id="hf-token" type="text" placeholder="私有或 gated model 才需要" aria-label="Hugging Face access token">
+              </div>
+            </div>
+            <div class="file-action-row">
+              <div>
+                <label for="download-name">下載後檔名</label>
+                <input id="download-name" type="text" placeholder="可留空使用來源檔名" aria-label="下載後檔名">
+              </div>
+              <span></span>
+            </div>
+            <div class="danger-row">
+              <span class="subtitle">刪除只會作用於目前選取的檔案。</span>
+              <button id="delete-selected" class="btn danger" type="button" disabled>刪除選取檔案</button>
+            </div>
+          </div>
+          <div class="file-meta" aria-live="polite">
+            <span>已選檔案</span>
+            <strong id="selected-file">未選取</strong>
+          </div>
+          <div id="file-list" class="file-list" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="config-editor-title">
+        <div class="panel-head">
+          <div>
+            <h2 id="config-editor-title">config.json</h2>
+            <p>編輯 JSON、驗證路徑，確認後套用到正在運行的 Runtime。</p>
+          </div>
+        </div>
+        <div class="editor-tools">
+          <label class="check-row"><input id="check-files" type="checkbox" checked> 檢查引用檔案是否存在</label>
+          <div class="button-row">
+            <button id="reload-config" class="btn secondary" type="button">重新載入</button>
+            <button id="format-config" class="btn secondary" type="button">格式化 JSON</button>
+            <button id="validate-config" class="btn" type="button">驗證</button>
+            <button id="apply-config" class="btn danger" type="button">線上套用</button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <label for="config-editor">設定文件</label>
+          <div class="editor-wrap">
+            <div id="line-gutter" class="line-gutter" aria-hidden="true"></div>
+            <textarea id="config-editor" spellcheck="false" aria-describedby="config-help">{{ config_text }}</textarea>
+          </div>
+          <p id="config-help" class="subtitle">線上套用時，如果 Pipeline 正在運行，系統可能會短暫停止並重新啟動 Pipeline。</p>
+        </div>
+      </section>
+
+      <aside class="right-rail stack" aria-label="驗證與摘要">
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>截圖設定</h2>
+              <p>控制 snapshot 產生頻率與各模式截圖開關，變更會先寫入左側 JSON。</p>
+            </div>
+          </div>
+          <div class="panel-body settings-grid">
+            <div>
+              <label for="snapshot-interval">截圖間隔秒數</label>
+              <input id="snapshot-interval" type="number" min="0" step="1" value="10" aria-label="截圖間隔秒數">
+              <p class="subtitle">0 代表不限制；建議至少 10 秒，避免短時間產生太多圖片。</p>
+            </div>
+            <div>
+              <label>各模式 Screen Shot</label>
+              <div id="mode-snapshot-list" class="mode-snapshot-list" aria-live="polite"></div>
+            </div>
+            <button id="write-snapshot-settings" class="btn secondary" type="button">寫入 JSON</button>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>驗證結果</h2>
+              <p>目前 JSON 解析與 Runtime 相容性檢查結果。</p>
+            </div>
+          </div>
+          <div class="panel-body stack">
+            <div id="validation-state" class="state {% if config_error %}error{% endif %}" aria-live="assertive">{{ config_error or '尚未驗證。' }}</div>
+            <div id="validation-detail" class="code-box">尚無驗證輸出。</div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>設定版本</h2>
+              <p>線上套用、模式切換與來源變更前會自動備份目前 config。</p>
+            </div>
+            <button id="refresh-versions" class="btn secondary" type="button">重新整理</button>
+          </div>
+          <div class="panel-body stack">
+            <div id="version-state" class="state">正在載入設定版本...</div>
+            <div id="version-list" class="version-list" aria-live="polite"></div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>目前設定摘要</h2>
+              <p>只顯示 normalize 後的 config 推導結果。</p>
+            </div>
+          </div>
+          <div class="panel-body summary-grid">
+            <div class="summary-item"><small>模式</small><strong id="summary-mode">{{ active_mode or '-' }}</strong></div>
+            <div class="summary-item"><small>來源</small><strong id="summary-source">-</strong></div>
+            <div class="summary-item"><small>模組</small><strong id="summary-module">-</strong></div>
+            <div class="summary-item"><small>模型</small><strong id="summary-model">-</strong></div>
+            <div class="summary-item"><small>標籤</small><strong id="summary-labels">-</strong></div>
+            <div class="summary-item"><small>預覽 FPS</small><strong id="summary-fps">-</strong></div>
+            <div class="summary-item"><small>截圖間隔</small><strong id="summary-snapshot-interval">-</strong></div>
+            <div class="summary-item"><small>截圖模式</small><strong id="summary-snapshot-modes">-</strong></div>
+          </div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/model_settings.js') }}" defer></script>
+</body>
+</html>

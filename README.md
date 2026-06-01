@@ -106,16 +106,63 @@ The video `appsink` receives JPEG bytes after `qtivoverlay`, so the Flask stream
 
 ## Installation
 
-On the IQ-9075 target, install GStreamer and GI bindings from the system packages. PyGObject is commonly provided by apt instead of pip:
+On the IQ-9075 target, install the system packages first. PyGObject / GI and the Qualcomm GStreamer plugins should come from apt packages on the target image, not from a generic Python wheel.
 
 ```bash
-sudo apt install python3-gi gir1.2-gstreamer-1.0
+sudo apt update
+sudo apt install -y \
+  python3 python3-pip python3-venv python3-gi python3-gi-cairo \
+  gir1.2-gstreamer-1.0 \
+  gstreamer1.0-tools gstreamer1.0-plugins-base \
+  gstreamer1.0-plugins-qcom-good gstreamer1.0-plugins-qcom-bad \
+  gstreamer1.0-plugins-qcom-mlvconverter \
+  gstreamer1.0-plugins-qcom-mltflite \
+  gstreamer1.0-plugins-qcom-mlpostprocess \
+  gstreamer1.0-plugins-qcom-mlmetaparser \
+  gstreamer1.0-plugins-qcom-metamux \
+  gstreamer1.0-plugins-qcom-voverlay \
+  gstreamer1.0-plugins-qcom-vcomposer \
+  gstreamer1.0-plugins-qcom-vtransform \
+  gstreamer1.0-plugins-qcom-qmmfsrc \
+  nmap iproute2 curl
 ```
 
-Install Python dependencies:
+Optional tools for local database inspection and PyGObject source builds:
+
+```bash
+sudo apt install -y sqlite3 build-essential pkg-config libcairo2-dev libgirepository1.0-dev
+```
+
+Install Python dependencies. If `PyGObject` is already provided by apt and pip cannot build it, install only Flask or use a virtual environment created with `--system-site-packages`.
 
 ```bash
 python3 -m pip install -r requirements.txt
+```
+
+The QTI packages above provide the project-specific GStreamer elements:
+
+| Element | Apt package |
+| --- | --- |
+| `rtspsrc`, `v4l2h264dec`, `jpegenc`, `qtdemux` | `gstreamer1.0-plugins-qcom-good` |
+| `h264parse`, `waylandsink` | `gstreamer1.0-plugins-qcom-bad` |
+| `appsink`, `videoconvert` support | `gstreamer1.0-plugins-base` |
+| `qtimlvconverter` | `gstreamer1.0-plugins-qcom-mlvconverter` |
+| `qtimltflite` | `gstreamer1.0-plugins-qcom-mltflite` |
+| `qtimlpostprocess` | `gstreamer1.0-plugins-qcom-mlpostprocess` |
+| `qtimlmetaparser` | `gstreamer1.0-plugins-qcom-mlmetaparser` |
+| `qtimetamux` | `gstreamer1.0-plugins-qcom-metamux` |
+| `qtivoverlay` | `gstreamer1.0-plugins-qcom-voverlay` |
+| `qtivcomposer` | `gstreamer1.0-plugins-qcom-vcomposer` |
+| `qtivtransform` | `gstreamer1.0-plugins-qcom-vtransform` |
+| `qtiqmmfsrc` | `gstreamer1.0-plugins-qcom-qmmfsrc` |
+
+Verify the required plugins after installation:
+
+```bash
+gst-inspect-1.0 rtspsrc rtph264depay qtdemux h264parse v4l2h264dec
+gst-inspect-1.0 qtimlvconverter qtimltflite qtimlpostprocess
+gst-inspect-1.0 qtimetamux qtimlmetaparser qtivoverlay qtivcomposer qtivtransform
+gst-inspect-1.0 appsink jpegenc videoconvert waylandsink qtiqmmfsrc
 ```
 
 Edit `config.json` for your camera and model paths:

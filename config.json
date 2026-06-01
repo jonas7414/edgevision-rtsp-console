@@ -1,14 +1,15 @@
 {
-  "active_mode": "PARALLEL",
+  "active_mode": "POSE_DETECTION",
   "source": {
-    "type": "rtsp",
+    "type": "video",
     "rtsp_url": "rtsp://192.168.7.161/ch01/1",
     "rtsp_latency": 100,
     "video_path": "static/uploads/videos/worker-zone-detection.mp4",
     "camera_id": 0,
     "camera_width": 1280,
     "camera_height": 720,
-    "camera_framerate": "30/1"
+    "camera_framerate": "30/1",
+    "video_loop": false
   },
   "enable_wayland_display": true,
   "enable_flask_stream": true,
@@ -16,7 +17,7 @@
   "db_path": "events.db",
   "enable_snapshot": true,
   "snapshot_dir": "static/snapshots",
-  "event_cooldown_seconds": 2.0,
+  "event_cooldown_seconds": 2,
   "max_events_per_metadata": 20,
   "flask_host": "0.0.0.0",
   "flask_port": 5000,
@@ -29,9 +30,10 @@
       "model_path": "/etc/models/yolox_quantized.tflite",
       "label_path": "/etc/labels/yolox.json",
       "module": "yolov8",
-      "confidence_threshold": 75.0,
+      "confidence_threshold": 75,
       "results": 4,
       "metadata_events": true,
+      "enable_snapshot": true,
       "description": "Detect objects and parse JSON metadata events.",
       "description_zh": "\u5075\u6e2c\u7269\u4ef6\u4e26\u89e3\u6790 JSON metadata events\u3002",
       "mode_id": "OBJECT_DETECTION"
@@ -42,9 +44,10 @@
       "model_path": "/etc/models/inception_v3_quantized.tflite",
       "label_path": "/etc/labels/classification.json",
       "module": "mobilenet-softmax",
-      "confidence_threshold": 40.0,
+      "confidence_threshold": 40,
       "results": 2,
       "metadata_events": false,
+      "enable_snapshot": true,
       "description": "Classify the scene and keep metadata parsing disabled.",
       "description_zh": "\u5206\u985e\u5f71\u50cf\u5834\u666f\uff0c\u4e0d\u555f\u7528 metadata parser\u3002",
       "mode_id": "CLASSIFICATION"
@@ -59,6 +62,7 @@
       "confidence_threshold": null,
       "results": 2,
       "metadata_events": false,
+      "enable_snapshot": true,
       "description": "Run HRNet pose detection overlay.",
       "description_zh": "\u57f7\u884c HRNet \u59ff\u614b\u5075\u6e2c overlay\u3002",
       "mode_id": "POSE_DETECTION"
@@ -72,6 +76,7 @@
       "confidence_threshold": null,
       "results": null,
       "metadata_events": false,
+      "enable_snapshot": true,
       "description": "Run semantic segmentation overlay.",
       "description_zh": "\u57f7\u884c\u8a9e\u610f\u5206\u5272 overlay\u3002",
       "mode_id": "SEGMENTATION"
@@ -80,20 +85,21 @@
       "display_name": "Parallel Inference",
       "display_name_zh": "\u4e26\u884c\u63a8\u8ad6",
       "metadata_events": false,
+      "enable_snapshot": true,
       "description": "Run object detection, classification, pose detection, and segmentation side by side.",
       "description_zh": "\u4ee5\u56db\u5206\u5272\u756b\u9762\u540c\u6642\u57f7\u884c\u7269\u4ef6\u5075\u6e2c\u3001\u5206\u985e\u3001\u59ff\u614b\u5075\u6e2c\u8207\u5206\u5272\u3002",
       "object_detection": {
         "model_path": "/etc/models/yolox_quantized.tflite",
         "label_path": "/etc/labels/yolox.json",
         "module": "yolov8",
-        "confidence_threshold": 40.0,
+        "confidence_threshold": 40,
         "results": 10
       },
       "classification": {
         "model_path": "/etc/models/inception_v3_quantized.tflite",
         "label_path": "/etc/labels/classification.json",
         "module": "mobilenet-softmax",
-        "confidence_threshold": 40.0,
+        "confidence_threshold": 40,
         "results": 2
       },
       "pose_detection": {
@@ -119,9 +125,10 @@
       "model_path": "/etc/models/yolox_quantized.tflite",
       "label_path": "/etc/labels/yolox.json",
       "module": "yolov8",
-      "confidence_threshold": 75.0,
+      "confidence_threshold": 75,
       "results": 4,
       "metadata_events": true,
+      "enable_snapshot": true,
       "description": "Detect objects and parse JSON metadata events.",
       "description_zh": "\u5075\u6e2c\u7269\u4ef6\u4e26\u89e3\u6790 JSON metadata events\u3002",
       "mode_id": "OBJECT_DETECTION"
@@ -132,9 +139,10 @@
       "model_path": "/etc/models/inception_v3_quantized.tflite",
       "label_path": "/etc/labels/classification.json",
       "module": "mobilenet-softmax",
-      "confidence_threshold": 40.0,
+      "confidence_threshold": 40,
       "results": 2,
       "metadata_events": false,
+      "enable_snapshot": true,
       "description": "Classify the scene and keep metadata parsing disabled.",
       "description_zh": "\u5206\u985e\u5f71\u50cf\u5834\u666f\uff0c\u4e0d\u555f\u7528 metadata parser\u3002",
       "mode_id": "CLASSIFICATION"
@@ -149,6 +157,7 @@
       "confidence_threshold": null,
       "results": 2,
       "metadata_events": false,
+      "enable_snapshot": true,
       "description": "Run HRNet pose detection overlay.",
       "description_zh": "\u57f7\u884c HRNet \u59ff\u614b\u5075\u6e2c overlay\u3002",
       "mode_id": "POSE_DETECTION"
@@ -162,6 +171,7 @@
       "confidence_threshold": null,
       "results": null,
       "metadata_events": false,
+      "enable_snapshot": true,
       "description": "Run semantic segmentation overlay.",
       "description_zh": "\u57f7\u884c\u8a9e\u610f\u5206\u5272 overlay\u3002",
       "mode_id": "SEGMENTATION"
@@ -170,20 +180,21 @@
       "display_name": "Parallel Inference",
       "display_name_zh": "\u4e26\u884c\u63a8\u8ad6",
       "metadata_events": false,
+      "enable_snapshot": true,
       "description": "Run object detection, classification, pose detection, and segmentation side by side.",
       "description_zh": "\u4ee5\u56db\u5206\u5272\u756b\u9762\u540c\u6642\u57f7\u884c\u7269\u4ef6\u5075\u6e2c\u3001\u5206\u985e\u3001\u59ff\u614b\u5075\u6e2c\u8207\u5206\u5272\u3002",
       "object_detection": {
         "model_path": "/etc/models/yolox_quantized.tflite",
         "label_path": "/etc/labels/yolox.json",
         "module": "yolov8",
-        "confidence_threshold": 40.0,
+        "confidence_threshold": 40,
         "results": 10
       },
       "classification": {
         "model_path": "/etc/models/inception_v3_quantized.tflite",
         "label_path": "/etc/labels/classification.json",
         "module": "mobilenet-softmax",
-        "confidence_threshold": 40.0,
+        "confidence_threshold": 40,
         "results": 2
       },
       "pose_detection": {
@@ -201,10 +212,11 @@
       "mode_id": "PARALLEL"
     }
   },
-  "active_model": "PARALLEL",
+  "active_model": "POSE_DETECTION",
   "preview_fps": {
-    "video": 20.0,
+    "video": 30.0,
     "rtsp": 12.0,
     "heavy": 8.0
-  }
+  },
+  "snapshot_interval_seconds": 5.0
 }
