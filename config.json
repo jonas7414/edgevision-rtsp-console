@@ -1,7 +1,7 @@
 {
-  "active_mode": "POSE_DETECTION",
+  "active_mode": "PARALLEL",
   "source": {
-    "type": "video",
+    "type": "rtsp",
     "rtsp_url": "rtsp://192.168.7.161/ch01/1",
     "rtsp_latency": 100,
     "video_path": "static/uploads/videos/worker-zone-detection.mp4",
@@ -71,7 +71,7 @@
       "display_name": "Segmentation",
       "display_name_zh": "\u8a9e\u610f\u5206\u5272",
       "model_path": "/etc/models/deeplabv3_plus_mobilenet_quantized.tflite",
-      "label_path": "/etc/labels/deeplabv3_resnet50.json",
+      "label_path": "labels/deeplabv3_resnet50_overlay.json",
       "module": "deeplab-argmax",
       "confidence_threshold": null,
       "results": null,
@@ -111,7 +111,7 @@
       },
       "segmentation": {
         "model_path": "/etc/models/deeplabv3_plus_mobilenet_quantized.tflite",
-        "label_path": "/etc/labels/deeplabv3_resnet50.json",
+        "label_path": "labels/deeplabv3_resnet50_overlay.json",
         "module": "deeplab-argmax"
       },
       "mode_id": "PARALLEL"
@@ -166,7 +166,7 @@
       "display_name": "Segmentation",
       "display_name_zh": "\u8a9e\u610f\u5206\u5272",
       "model_path": "/etc/models/deeplabv3_plus_mobilenet_quantized.tflite",
-      "label_path": "/etc/labels/deeplabv3_resnet50.json",
+      "label_path": "labels/deeplabv3_resnet50_overlay.json",
       "module": "deeplab-argmax",
       "confidence_threshold": null,
       "results": null,
@@ -206,13 +206,13 @@
       },
       "segmentation": {
         "model_path": "/etc/models/deeplabv3_plus_mobilenet_quantized.tflite",
-        "label_path": "/etc/labels/deeplabv3_resnet50.json",
+        "label_path": "labels/deeplabv3_resnet50_overlay.json",
         "module": "deeplab-argmax"
       },
       "mode_id": "PARALLEL"
     }
   },
-  "active_model": "POSE_DETECTION",
+  "active_model": "PARALLEL",
   "preview_fps": {
     "video": 30.0,
     "rtsp": 12.0,

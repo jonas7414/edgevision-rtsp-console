@@ -490,12 +490,17 @@ class GstWorker:
             )
         return " ".join(branches)
 
+    def _composer_live_options(self):
+        if self.source.get("type") != "video":
+            return ""
+        return "force-live=true latency=200000000"
+
     def _video_clock_branch(self):
         if self.source.get("type") != "video":
             return ""
         if self.active_profile.get("mode_id") == "POSE_DETECTION":
             return ""
-        return "split. ! queue max-size-buffers=4 max-size-bytes=0 max-size-time=0 ! fakesink sync=true"
+        return "split. ! queue leaky=downstream max-size-buffers=1 max-size-bytes=0 max-size-time=0 ! fakesink sync=true"
 
     def _source_preview_launch(self):
         if not self.config.get("enable_flask_stream", True):
@@ -582,18 +587,19 @@ class GstWorker:
         classification_profile = profile["classification"]
         pose_profile = profile["pose_detection"]
         segmentation_profile = profile["segmentation"]
-        composer = (
-            "qtivcomposer name=composer background=0 "
-            "sink_0::position=\"<0, 0>\" sink_0::dimensions=\"<960, 540>\" "
-            "sink_1::position=\"<0, 0>\" sink_1::dimensions=\"<960, 540>\" "
-            "sink_2::position=\"<960, 0>\" sink_2::dimensions=\"<960, 540>\" "
-            "sink_3::position=\"<990, 45>\" sink_3::dimensions=\"<320, 180>\" "
-            "sink_4::position=\"<0, 540>\" sink_4::dimensions=\"<960, 540>\" "
-            "sink_5::position=\"<0, 540>\" sink_5::dimensions=\"<180, 360>\" "
-            "sink_6::position=\"<780, 540>\" sink_6::dimensions=\"<180, 360>\" "
-            "sink_7::position=\"<960, 540>\" sink_7::dimensions=\"<960, 540>\" "
-            "sink_8::position=\"<960, 540>\" sink_8::dimensions=\"<960, 540>\" sink_8::alpha=0.25"
-        )
+        composer = " ".join(filter(None, [
+            "qtivcomposer name=composer background=0",
+            self._composer_live_options(),
+            'sink_0::position="<0, 0>" sink_0::dimensions="<960, 540>" '
+            'sink_1::position="<0, 0>" sink_1::dimensions="<960, 540>" '
+            'sink_2::position="<960, 0>" sink_2::dimensions="<960, 540>" '
+            'sink_3::position="<990, 45>" sink_3::dimensions="<320, 180>" '
+            'sink_4::position="<0, 540>" sink_4::dimensions="<960, 540>" '
+            'sink_5::position="<0, 540>" sink_5::dimensions="<180, 360>" '
+            'sink_6::position="<780, 540>" sink_6::dimensions="<180, 360>" '
+            'sink_7::position="<960, 540>" sink_7::dimensions="<960, 540>" '
+            'sink_8::position="<960, 540>" sink_8::dimensions="<960, 540>" sink_8::alpha=0.25',
+        ]))
         detection_settings = _settings(object_profile.get("confidence_threshold") or 75.0)
         pose_detection_post = " ".join([
             "qtimlpostprocess name=parallel_pose_person_detection",

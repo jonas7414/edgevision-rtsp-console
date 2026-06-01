@@ -52,7 +52,7 @@ MODE_DEFAULTS = {
         "display_name": "Segmentation",
         "display_name_zh": "語意分割",
         "model_path": "/etc/models/deeplabv3_plus_mobilenet_quantized.tflite",
-        "label_path": "/etc/labels/deeplabv3_resnet50.json",
+        "label_path": "labels/deeplabv3_resnet50_overlay.json",
         "module": "deeplab-argmax",
         "confidence_threshold": None,
         "results": None,
@@ -91,7 +91,7 @@ MODE_DEFAULTS = {
         },
         "segmentation": {
             "model_path": "/etc/models/deeplabv3_plus_mobilenet_quantized.tflite",
-            "label_path": "/etc/labels/deeplabv3_resnet50.json",
+            "label_path": "labels/deeplabv3_resnet50_overlay.json",
             "module": "deeplab-argmax",
         },
     },

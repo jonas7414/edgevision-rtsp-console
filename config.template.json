@@ -66,7 +66,7 @@
     "SEGMENTATION": {
       "display_name": "Segmentation",
       "model_path": "/etc/models/deeplabv3_plus_mobilenet_quantized.tflite",
-      "label_path": "/etc/labels/deeplabv3_resnet50.json",
+      "label_path": "labels/deeplabv3_resnet50_overlay.json",
       "module": "deeplab-argmax",
       "confidence_threshold": null,
       "results": null,
@@ -101,7 +101,7 @@
       },
       "segmentation": {
         "model_path": "/etc/models/deeplabv3_plus_mobilenet_quantized.tflite",
-        "label_path": "/etc/labels/deeplabv3_resnet50.json",
+        "label_path": "labels/deeplabv3_resnet50_overlay.json",
         "module": "deeplab-argmax"
       },
       "enable_snapshot": true

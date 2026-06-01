@@ -1,6 +1,6 @@
 const i18n = {
-      zh: {appTitle:'RTSP AI 儀表板', appSubtitle:'Qualcomm IM SDK 影像分析工作台', start:'啟動', stop:'停止', mode:'功能模式', source:'來源', video:'影片', camera:'本地 Camera', rtspUrl:'RTSP URL', latency:'延遲 ms', videoFile:'影片檔案', selectVideo:'選擇影片', cameraId:'Camera ID', framerate:'幀率', width:'寬度', height:'高度', applySource:'套用來源', uploadVideo:'上傳影片', singlePlayback:'單次播放', upload:'上傳', rtspScan:'RTSP 掃描', scan:'掃描', liveView:'即時畫面', pipeline:'Pipeline', frames:'畫面數', metadata:'Metadata', eventsToday:'今日事件', events:'事件', time:'時間', class:'類別', confidence:'信心值', snapshot:'截圖', close:'關閉', running:'運行中', stopped:'已停止', scanning:'掃描中...', noRtsp:'沒有找到 RTSP port', debug:'除錯', debugToggleShow:'Debug', debugToggleHide:'關閉 Debug', refresh:'重新整理', copyDebug:'複製 Debug', copied:'已複製', copyFailed:'無法自動複製，已選取文字', activeMode:'模式', frameAge:'畫面延遲', lastFrame:'最後畫面', frameSize:'畫面 bytes', busType:'Bus 類型', busSource:'Bus 來源', error:'錯誤', lastBus:'最後 bus 訊息', pipelineLaunch:'Pipeline 字串', sourceConfig:'來源設定', statusJson:'Status JSON', previewFps:'預覽 FPS', previewSettings:'Web 預覽 FPS', videoPreviewFps:'影片 FPS', rtspPreviewFps:'RTSP FPS', heavyPreviewFps:'重模式 FPS', applyPreview:'套用 FPS', parallelObject:'物件偵測', parallelClassification:'分類', parallelPose:'姿態偵測', parallelSegmentation:'語意分割', clearEvents:'清除', clearEventsFailed:'清除失敗', clearEventsConfirm:'確定要清除所有事件紀錄？', showDebug:'顯示 Debug', hideDebug:'隱藏 Debug', showMore:'顯示更多', currentMode:'使用功能', currentSource:'來源', currentState:'狀態', paused:'暫停', forceRestart:'強制重啟', restartWarningTitle:'警告', restartWarningBody:'這會中斷目前串流與所有連線，並重新啟動整個 Flask 服務。', restartWarningConfirm:'請確認現在沒有正在進行的重要操作。', cancel:'取消', confirmRestart:'確認重啟', restarting:'正在重啟 Flask...', restartFailed:'重啟失敗', modelConfig:'模型設定', eventManager:'事件管理'},
-      en: {appTitle:'RTSP AI Dashboard', appSubtitle:'Qualcomm IM SDK video analytics workspace', start:'Start', stop:'Stop', mode:'Mode', source:'Source', video:'Video', camera:'Local Camera', rtspUrl:'RTSP URL', latency:'Latency ms', videoFile:'Video file', selectVideo:'Select video', cameraId:'Camera ID', framerate:'Framerate', width:'Width', height:'Height', applySource:'Apply Source', uploadVideo:'Upload video', singlePlayback:'Single playback', upload:'Upload', rtspScan:'RTSP Scan', scan:'Scan', liveView:'Live View', pipeline:'Pipeline', frames:'Frames', metadata:'Metadata', eventsToday:'Events Today', events:'Events', time:'Time', class:'Class', confidence:'Confidence', snapshot:'Snapshot', close:'Close', running:'RUNNING', stopped:'STOPPED', scanning:'Scanning...', noRtsp:'No open RTSP ports', debug:'Debug', debugToggleShow:'Debug', debugToggleHide:'Hide Debug', refresh:'Refresh', copyDebug:'Copy Debug', copied:'Copied', copyFailed:'Auto copy failed; text selected', activeMode:'Mode', frameAge:'Frame age', lastFrame:'Last frame', frameSize:'Frame bytes', busType:'Bus type', busSource:'Bus source', error:'Error', lastBus:'Last bus message', pipelineLaunch:'Pipeline launch', sourceConfig:'Source config', statusJson:'Status JSON', previewFps:'Preview FPS', previewSettings:'Web Preview FPS', videoPreviewFps:'Video FPS', rtspPreviewFps:'RTSP FPS', heavyPreviewFps:'Heavy Mode FPS', applyPreview:'Apply FPS', parallelObject:'Object Detection', parallelClassification:'Classification', parallelPose:'Pose Detection', parallelSegmentation:'Segmentation', clearEvents:'Clear', clearEventsFailed:'Clear failed', clearEventsConfirm:'Clear all event records?', showDebug:'Show Debug', hideDebug:'Hide Debug', showMore:'Show more', currentMode:'Mode in use', currentSource:'Source', currentState:'State', paused:'PAUSED', forceRestart:'Force Restart', restartWarningTitle:'Warning', restartWarningBody:'This interrupts the current stream and all connections, then restarts the Flask service.', restartWarningConfirm:'Confirm that no important operation is currently running.', cancel:'Cancel', confirmRestart:'Confirm Restart', restarting:'Restarting Flask...', restartFailed:'Restart failed', modelConfig:'Model Config', eventManager:'Event Manager'}
+      zh: {appTitle:'影像分析儀表板', start:'啟動', stop:'停止', mode:'功能模式', source:'來源', video:'影片', camera:'本地 Camera', rtspUrl:'RTSP URL', latency:'延遲 ms', videoFile:'影片檔案', selectVideo:'選擇影片', cameraId:'Camera ID', framerate:'幀率', width:'寬度', height:'高度', applySource:'套用來源', uploadVideo:'上傳影片', singlePlayback:'單次播放', upload:'上傳', rtspScan:'RTSP 掃描', scan:'掃描', liveView:'即時畫面', liveIdleTitle:'Pipeline 閒置', liveIdleCopy:'啟動 Pipeline 後會顯示即時畫面。', pipeline:'Pipeline', frames:'畫面數', metadata:'Metadata', eventsToday:'今日事件', events:'事件', time:'時間', class:'類別', confidence:'信心值', snapshot:'截圖', close:'關閉', running:'運行中', stopped:'已停止', scanning:'掃描中...', noRtsp:'沒有找到 RTSP port', debug:'除錯', debugToggleShow:'Debug', debugToggleHide:'關閉 Debug', sidebarToggleShow:'顯示側欄', sidebarToggleHide:'隱藏側欄', refresh:'重新整理', copyDebug:'複製 Debug', copied:'已複製', copyFailed:'無法自動複製，已選取文字', activeMode:'模式', frameAge:'畫面延遲', lastFrame:'最後畫面', frameSize:'畫面 bytes', busType:'Bus 類型', busSource:'Bus 來源', error:'錯誤', lastBus:'最後 bus 訊息', pipelineLaunch:'Pipeline 字串', sourceConfig:'來源設定', statusJson:'Status JSON', previewFps:'預覽 FPS', previewSettings:'Web 預覽 FPS', videoPreviewFps:'影片 FPS', rtspPreviewFps:'RTSP FPS', heavyPreviewFps:'重模式 FPS', applyPreview:'套用 FPS', parallelObject:'物件偵測', parallelClassification:'分類', parallelPose:'姿態偵測', parallelSegmentation:'語意分割', clearEvents:'清除', clearEventsFailed:'清除失敗', clearEventsConfirm:'確定要清除所有事件紀錄？', showDebug:'顯示 Debug', hideDebug:'隱藏 Debug', showMore:'顯示更多', currentMode:'使用功能', currentSource:'來源', currentState:'狀態', paused:'暫停', forceRestart:'強制重啟', restartWarningTitle:'警告', restartWarningBody:'這會中斷目前串流與所有連線，並重新啟動整個 Flask 服務。', restartWarningConfirm:'請確認現在沒有正在進行的重要操作。', cancel:'取消', confirmRestart:'確認重啟', restarting:'正在重啟 Flask...', restartFailed:'重啟失敗', modelConfig:'模型設定', eventManager:'事件管理'},
+      en: {appTitle:'Video Analytics Dashboard', start:'Start', stop:'Stop', mode:'Mode', source:'Source', video:'Video', camera:'Local Camera', rtspUrl:'RTSP URL', latency:'Latency ms', videoFile:'Video file', selectVideo:'Select video', cameraId:'Camera ID', framerate:'Framerate', width:'Width', height:'Height', applySource:'Apply Source', uploadVideo:'Upload video', singlePlayback:'Single playback', upload:'Upload', rtspScan:'RTSP Scan', scan:'Scan', liveView:'Live View', liveIdleTitle:'Pipeline idle', liveIdleCopy:'Start the pipeline to preview the camera stream.', pipeline:'Pipeline', frames:'Frames', metadata:'Metadata', eventsToday:'Events Today', events:'Events', time:'Time', class:'Class', confidence:'Confidence', snapshot:'Snapshot', close:'Close', running:'RUNNING', stopped:'STOPPED', scanning:'Scanning...', noRtsp:'No open RTSP ports', debug:'Debug', debugToggleShow:'Debug', debugToggleHide:'Hide Debug', sidebarToggleShow:'Show Sidebar', sidebarToggleHide:'Hide Sidebar', refresh:'Refresh', copyDebug:'Copy Debug', copied:'Copied', copyFailed:'Auto copy failed; text selected', activeMode:'Mode', frameAge:'Frame age', lastFrame:'Last frame', frameSize:'Frame bytes', busType:'Bus type', busSource:'Bus source', error:'Error', lastBus:'Last bus message', pipelineLaunch:'Pipeline launch', sourceConfig:'Source config', statusJson:'Status JSON', previewFps:'Preview FPS', previewSettings:'Web Preview FPS', videoPreviewFps:'Video FPS', rtspPreviewFps:'RTSP FPS', heavyPreviewFps:'Heavy Mode FPS', applyPreview:'Apply FPS', parallelObject:'Object Detection', parallelClassification:'Classification', parallelPose:'Pose Detection', parallelSegmentation:'Segmentation', clearEvents:'Clear', clearEventsFailed:'Clear failed', clearEventsConfirm:'Clear all event records?', showDebug:'Show Debug', hideDebug:'Hide Debug', showMore:'Show more', currentMode:'Mode in use', currentSource:'Source', currentState:'State', paused:'PAUSED', forceRestart:'Force Restart', restartWarningTitle:'Warning', restartWarningBody:'This interrupts the current stream and all connections, then restarts the Flask service.', restartWarningConfirm:'Confirm that no important operation is currently running.', cancel:'Cancel', confirmRestart:'Confirm Restart', restarting:'Restarting Flask...', restartFailed:'Restart failed', modelConfig:'Model Config', eventManager:'Event Manager'}
     };
     let lang = localStorage.getItem('lang') || 'zh';
     const runPill = document.getElementById('run-pill');
@@ -10,14 +10,55 @@ const i18n = {
     const renderedPreviewFps = JSON.parse(document.querySelector(".page").dataset.previewFps || "{}");
     let previewIntervalMs = 160;
     let liveFrameTimer = null;
+    const appShell = document.querySelector(".app-shell");
+    const sideNav = document.getElementById("side-nav");
+    const sidebarToggle = document.getElementById("sidebar-toggle");
+    const sidebarRestore = document.getElementById("sidebar-restore");
     const debugCard = document.querySelector(".debug-card");
     const debugToggle = document.getElementById("debug-toggle");
+    const debugNavLink = document.getElementById("debug-nav-link");
+    let sidebarVisible = localStorage.getItem("sidebarVisible") !== "false";
     let debugVisible = localStorage.getItem("debugVisible") === "true";
+
+    function setSidebarVisible(visible) {
+      sidebarVisible = visible;
+      localStorage.setItem("sidebarVisible", visible ? "true" : "false");
+      if (appShell) appShell.classList.toggle("sidebar-hidden", !visible);
+      if (sideNav) {
+        sideNav.hidden = !visible;
+        sideNav.style.display = visible ? "" : "none";
+      }
+      const hideLabel = i18n[lang].sidebarToggleHide;
+      const showLabel = i18n[lang].sidebarToggleShow;
+      if (sidebarToggle) {
+        sidebarToggle.setAttribute("aria-expanded", visible ? "true" : "false");
+        sidebarToggle.setAttribute("aria-label", hideLabel);
+        sidebarToggle.title = hideLabel;
+      }
+      if (sidebarRestore) {
+        sidebarRestore.hidden = visible;
+        sidebarRestore.style.display = visible ? "none" : "grid";
+        sidebarRestore.setAttribute("aria-expanded", visible ? "true" : "false");
+        sidebarRestore.setAttribute("aria-label", showLabel);
+        sidebarRestore.title = showLabel;
+      }
+    }
 
     function setDebugVisible(visible) {
       debugVisible = visible;
       localStorage.setItem("debugVisible", visible ? "true" : "false");
       if (debugCard) debugCard.hidden = !visible;
+      if (debugNavLink) {
+        debugNavLink.hidden = !visible;
+        debugNavLink.style.display = visible ? "" : "none";
+        debugNavLink.setAttribute("aria-hidden", visible ? "false" : "true");
+        if (visible) debugNavLink.removeAttribute("tabindex");
+        else {
+          debugNavLink.setAttribute("tabindex", "-1");
+          debugNavLink.classList.remove("active");
+          debugNavLink.removeAttribute("aria-current");
+        }
+      }
       if (debugToggle) {
         debugToggle.classList.toggle("active", visible);
         debugToggle.setAttribute("aria-pressed", visible ? "true" : "false");
@@ -31,9 +72,12 @@ const i18n = {
       document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = i18n[lang][el.dataset.i18n] || el.textContent; });
       document.querySelectorAll('[data-zh][data-en]').forEach(el => { el.textContent = lang === 'zh' ? el.dataset.zh : el.dataset.en; });
       updateRunPill(runPill.dataset.i18nState || 'stopped');
+      setSidebarVisible(sidebarVisible);
       setDebugVisible(debugVisible);
     }
     document.getElementById('lang-btn').addEventListener('click', () => { lang = lang === 'zh' ? 'en' : 'zh'; localStorage.setItem('lang', lang); applyLang(); });
+    if (sidebarToggle) sidebarToggle.addEventListener("click", () => setSidebarVisible(false));
+    if (sidebarRestore) sidebarRestore.addEventListener("click", () => setSidebarVisible(true));
     debugToggle.addEventListener("click", () => setDebugVisible(!debugVisible));
 
     const sourceType = document.getElementById('source_type');
@@ -100,6 +144,7 @@ const i18n = {
         document.getElementById('preview-fps').textContent = status.preview_fps ? Number(status.preview_fps).toFixed(1) : '0';
         updatePreviewInterval(status);
         renderDebug(status);
+        setLiveIdleState(status);
       } catch (err) {
         document.getElementById('pipeline-state').textContent = 'OFFLINE';
         const stateElement = document.getElementById("online-state");
@@ -109,6 +154,7 @@ const i18n = {
         stateElement.className = "online-state error";
         document.getElementById("start-btn").disabled = false;
         document.getElementById("stop-btn").disabled = true;
+        setLiveIdleState(null, true);
       }
     }
     function renderDebug(status) {
@@ -239,6 +285,29 @@ const i18n = {
     const liveImg = document.getElementById('live-img');
     const modalImg = document.getElementById("modal-img");
     let modalMode = "live";
+    let livePreviewIdle = true;
+    function isLiveIdleStatus(status) {
+      if (!status) return true;
+      const pipelineState = String(status.pipeline_state || "").toUpperCase();
+      return !status.running || ["IDLE", "NULL", "STOPPED"].includes(pipelineState);
+    }
+    function setLiveIdleState(status, forcedIdle) {
+      const frame = liveImg.closest(".preview-frame");
+      if (!frame) return;
+      const nextIdle = forcedIdle === undefined ? isLiveIdleStatus(status) : Boolean(forcedIdle);
+      const wasIdle = livePreviewIdle;
+      livePreviewIdle = nextIdle;
+      frame.classList.toggle("is-idle", nextIdle);
+      const modalFrame = modalImg.closest(".preview-frame");
+      if (modalFrame && dialog.open && modalMode === "live") modalFrame.classList.toggle("is-idle", nextIdle);
+      if (nextIdle) {
+        window.clearTimeout(liveFrameTimer);
+        liveImg.removeAttribute("src");
+        if (dialog.open && modalMode === "live") modalImg.removeAttribute("src");
+      } else if (wasIdle) {
+        scheduleLiveFrame(0);
+      }
+    }
     function fitPreviewFrames() {
       document.querySelectorAll(".viewer, .modal-viewer").forEach(container => {
         const frame = container.querySelector(".preview-frame");
@@ -268,20 +337,35 @@ const i18n = {
       liveFrameTimer = window.setTimeout(updateLiveFrame, delay);
     }
     function updateLiveFrame() {
+      if (livePreviewIdle) return;
       const url = '/latest_frame.jpg?t=' + Date.now();
       liveImg.onload = () => scheduleLiveFrame();
-      liveImg.onerror = () => scheduleLiveFrame(Math.max(previewIntervalMs, 500));
+      liveImg.onerror = () => {
+        liveImg.removeAttribute("src");
+        scheduleLiveFrame(Math.max(previewIntervalMs, 500));
+      };
       liveImg.src = url;
       if (dialog.open && modalMode === "live") modalImg.src = url;
     }
-    document.getElementById('expand-btn').addEventListener('click', () => { modalMode = 'live'; dialog.dataset.modalMode = 'live'; dialog.showModal(); modalImg.src = liveImg.currentSrc || liveImg.src; requestAnimationFrame(fitPreviewFrames); updateLiveFrame(); });
-    document.getElementById('close-dialog').addEventListener('click', () => { dialog.close(); modalImg.removeAttribute('src'); dialog.dataset.modalMode = ''; });
+    document.getElementById('expand-btn').addEventListener('click', () => {
+      modalMode = 'live';
+      dialog.dataset.modalMode = 'live';
+      const modalFrame = modalImg.closest(".preview-frame");
+      if (modalFrame) modalFrame.classList.toggle("is-idle", livePreviewIdle);
+      dialog.showModal();
+      if (livePreviewIdle) modalImg.removeAttribute("src");
+      else modalImg.src = liveImg.currentSrc || liveImg.src;
+      requestAnimationFrame(fitPreviewFrames);
+      updateLiveFrame();
+    });
+    document.getElementById('close-dialog').addEventListener('click', () => { dialog.close(); modalImg.removeAttribute('src'); modalImg.closest(".preview-frame")?.classList.remove("is-idle"); dialog.dataset.modalMode = ''; });
 
     document.getElementById("events-body").addEventListener("click", event => {
       const button = event.target.closest(".snapshot-button");
       if (!button) return;
       modalMode = "snapshot";
       dialog.dataset.modalMode = "snapshot";
+      modalImg.closest(".preview-frame")?.classList.remove("is-idle");
       modalImg.src = button.dataset.snapshotSrc;
       dialog.showModal();
       requestAnimationFrame(fitPreviewFrames);
@@ -372,8 +456,8 @@ const i18n = {
 
 (function () {
       const extraI18n = {
-        zh: {navSubtitle:'邊緣 AI 維運',navOverview:'總覽',navLive:'即時',navEvents:'事件',navAnalytics:'分析',navHealth:'健康',navSettings:'設定',modelConfig:'模型設定', eventManager:'事件管理',sideFooterA:'深色即時監控介面',sideFooterB:'僅顯示既有 Runtime API 資料',overviewKicker:'Fleet 總覽',overviewTitle:'即時 AI Camera 維運',overviewCopy:'集中監控串流健康、推論模式與偵測事件。',loading:'載入中',alertsIdle:'告警閒置',inferenceIdle:'推論閒置',statusLoading:'Runtime 狀態載入中',statusLoadingCopy:'等待下一次 camera runtime 狀態輪詢。',liveBrowserRate:'瀏覽器串流速率',freshness:'最後 JPEG 新鮮度',eventCountHelp:'今日偵測紀錄',sinceStart:'Pipeline 啟動後累計',metadataHelp:'Parser buffer 數',activeModel:'目前模型 profile',lastDetection:'最後偵測',fromMetadata:'來自 metadata parser',cameraDetail:'Camera 詳細',runtimeDetail:'Runtime 詳細',modelPath:'Model path',labelPath:'Label path',module:'Module',confidenceThreshold:'Confidence',alertsEvents:'告警與事件',emptyEvents:'目前沒有偵測事件。',classSummary:'類別摘要',analyticsKicker:'分析',analyticsTitle:'今日概覽',analyticsCopy:'只使用既有事件與 metadata 欄位，不顯示合成後端資料。',eventDistribution:'事件分布',emptyAnalytics:'今天尚無類別活動。',healthKicker:'裝置與模型健康',healthTitle:'Runtime 健康',streamHealth:'串流健康',modelHealth:'模型健康',settingsKicker:'設定',settingsTitle:'維運控制',settingsCopy:'模式、來源與預覽設定沿用既有表單與路由。',online:'ONLINE',offline:'OFFLINE',degraded:'DEGRADED',alerting:'ALERTING',processing:'PROCESSING',idle:'IDLE',statusOnline:'串流運行中',statusOnlineCopy:'Camera runtime 正在回傳影像與狀態。',hardwareKicker:'硬體',hardwareMetricsTitle:'硬體指標',hardwareMetricsCopy:'即時折線圖顯示 SOC、GPU、MEM、NSP 溫度與 CPU 總頻率。',temperatureTrend:'溫度趨勢',freqTrend:'總頻率趨勢',statusIdle:'Pipeline 閒置',statusIdleCopy:'Pipeline 已停止，可從右上角啟動。',statusProcessing:'Pipeline 啟動中',statusProcessingCopy:'Runtime 已啟動，等待第一個影像 frame。',statusDegraded:'Runtime 降級',statusDegradedCopy:'偵測到 frame 延遲、低 FPS 或 metadata 解析問題。',statusAlerting:'需要注意',statusAlertingCopy:'Runtime 回報錯誤或事件告警，請檢查健康與事件區。'},
-        en: {navSubtitle:'Edge operations',navOverview:'Overview',navLive:'Live',navEvents:'Events',navAnalytics:'Analytics',navHealth:'Health',navSettings:'Settings',modelConfig:'Model Config', eventManager:'Event Manager',sideFooterA:'Dark-first monitoring console',sideFooterB:'Data from existing runtime APIs',overviewKicker:'Fleet overview',overviewTitle:'Live AI camera operations',overviewCopy:'Monitor stream health, inference mode, and detection events from one operations-focused console.',loading:'Loading',alertsIdle:'Alerts idle',inferenceIdle:'Inference idle',statusLoading:'Runtime status loading',statusLoadingCopy:'Waiting for the next status poll from the camera runtime.',liveBrowserRate:'Browser stream rate',freshness:'Freshness from last JPEG',eventCountHelp:'Detection records today',sinceStart:'Since pipeline start',metadataHelp:'Parser buffers',activeModel:'Active model profile',lastDetection:'Last detection',fromMetadata:'From metadata parser',cameraDetail:'Camera Detail',runtimeDetail:'Runtime Detail',modelPath:'Model path',labelPath:'Label path',module:'Module',confidenceThreshold:'Confidence',alertsEvents:'Alerts and events',emptyEvents:'No detection events yet.',classSummary:'Class Summary',analyticsKicker:'Analytics',analyticsTitle:'Today at a glance',analyticsCopy:'Uses existing event and metadata fields only; no synthetic backend values are shown.',eventDistribution:'Event distribution',emptyAnalytics:'No class activity recorded today.',healthKicker:'Device and model health',healthTitle:'Runtime health',streamHealth:'Stream health',modelHealth:'Model health',settingsKicker:'Settings',settingsTitle:'Operations controls',settingsCopy:'Mode, source, and preview configuration use the existing forms and routes.',online:'ONLINE',offline:'OFFLINE',degraded:'DEGRADED',alerting:'ALERTING',processing:'PROCESSING',idle:'IDLE',statusOnline:'Stream online',statusOnlineCopy:'Camera runtime is returning frames and status updates.',hardwareKicker:'Hardware',hardwareMetricsTitle:'Hardware Metrics',hardwareMetricsCopy:'Live trend charts for SOC, GPU, MEM, NSP temperature and aggregate CPU frequency.',temperatureTrend:'Temperature Trend',freqTrend:'Total Frequency Trend',statusIdle:'Pipeline idle',statusIdleCopy:'Pipeline is stopped and can be started from the top controls.',statusProcessing:'Pipeline processing',statusProcessingCopy:'Runtime is running and waiting for the first camera frame.',statusDegraded:'Runtime degraded',statusDegradedCopy:'Frame age, low FPS, or metadata parser health needs attention.',statusAlerting:'Attention required',statusAlertingCopy:'Runtime reported an error or event alert; inspect health and events.'}
+        zh: {navSubtitle:'邊緣 AI 維運',navOverview:'總覽',navLive:'即時',navEvents:'事件',navAnalytics:'分析',navHealth:'健康',navSettings:'設定',modelConfig:'模型設定', eventManager:'事件管理',overviewKicker:'Fleet 總覽',overviewTitle:'即時影像 AI 分析',overviewCopy:'集中監控影像來源健康、推論模式與偵測事件。',loading:'載入中',alertsIdle:'告警閒置',inferenceIdle:'推論閒置',statusLoading:'Runtime 狀態載入中',statusLoadingCopy:'等待下一次 camera runtime 狀態輪詢。',liveBrowserRate:'瀏覽器串流速率',freshness:'最後 JPEG 新鮮度',eventCountHelp:'今日偵測紀錄',sinceStart:'Pipeline 啟動後累計',metadataHelp:'Parser buffer 數',activeModel:'目前模型 profile',lastDetection:'最後偵測',fromMetadata:'來自 metadata parser',cameraDetail:'來源詳細',runtimeDetail:'Runtime 詳細',modelPath:'Model path',labelPath:'Label path',module:'Module',confidenceThreshold:'Confidence',alertsEvents:'告警與事件',emptyEvents:'目前沒有偵測事件。',classSummary:'類別摘要',analyticsKicker:'分析',analyticsTitle:'今日概覽',analyticsCopy:'只使用既有事件與 metadata 欄位，不顯示合成後端資料。',eventDistribution:'事件分布',emptyAnalytics:'今天尚無類別活動。',healthKicker:'裝置與模型健康',healthTitle:'Runtime 健康',streamHealth:'串流健康',modelHealth:'模型健康',settingsKicker:'設定',settingsTitle:'維運控制',settingsCopy:'模式、來源與預覽設定沿用既有表單與路由。',online:'ONLINE',offline:'OFFLINE',degraded:'DEGRADED',alerting:'ALERTING',processing:'PROCESSING',idle:'IDLE',statusOnline:'串流運行中',statusOnlineCopy:'Camera runtime 正在回傳影像與狀態。',hardwareKicker:'硬體',hardwareMetricsTitle:'硬體指標',hardwareMetricsCopy:'即時折線圖顯示 SOC、GPU、MEM、NSP 溫度與 CPU 總頻率。',temperatureTrend:'溫度趨勢',freqTrend:'總頻率趨勢',statusIdle:'Pipeline 閒置',statusIdleCopy:'Pipeline 已停止，可從右上角啟動。',statusProcessing:'Pipeline 啟動中',statusProcessingCopy:'Runtime 已啟動，等待第一個影像 frame。',statusDegraded:'Runtime 降級',statusDegradedCopy:'偵測到 frame 延遲、低 FPS 或 metadata 解析問題。',statusAlerting:'需要注意',statusAlertingCopy:'Runtime 回報錯誤或事件告警，請檢查健康與事件區。'},
+        en: {navSubtitle:'Edge operations',navOverview:'Overview',navLive:'Live',navEvents:'Events',navAnalytics:'Analytics',navHealth:'Health',navSettings:'Settings',modelConfig:'Model Config', eventManager:'Event Manager',overviewKicker:'Fleet overview',overviewTitle:'Live Video AI Analysis',overviewCopy:'Monitor video source health, inference mode, and detection events from one operations-focused console.',loading:'Loading',alertsIdle:'Alerts idle',inferenceIdle:'Inference idle',statusLoading:'Runtime status loading',statusLoadingCopy:'Waiting for the next status poll from the camera runtime.',liveBrowserRate:'Browser stream rate',freshness:'Freshness from last JPEG',eventCountHelp:'Detection records today',sinceStart:'Since pipeline start',metadataHelp:'Parser buffers',activeModel:'Active model profile',lastDetection:'Last detection',fromMetadata:'From metadata parser',cameraDetail:'Source Detail',runtimeDetail:'Runtime Detail',modelPath:'Model path',labelPath:'Label path',module:'Module',confidenceThreshold:'Confidence',alertsEvents:'Alerts and events',emptyEvents:'No detection events yet.',classSummary:'Class Summary',analyticsKicker:'Analytics',analyticsTitle:'Today at a glance',analyticsCopy:'Uses existing event and metadata fields only; no synthetic backend values are shown.',eventDistribution:'Event distribution',emptyAnalytics:'No class activity recorded today.',healthKicker:'Device and model health',healthTitle:'Runtime health',streamHealth:'Stream health',modelHealth:'Model health',settingsKicker:'Settings',settingsTitle:'Operations controls',settingsCopy:'Mode, source, and preview configuration use the existing forms and routes.',online:'ONLINE',offline:'OFFLINE',degraded:'DEGRADED',alerting:'ALERTING',processing:'PROCESSING',idle:'IDLE',statusOnline:'Stream online',statusOnlineCopy:'Camera runtime is returning frames and status updates.',hardwareKicker:'Hardware',hardwareMetricsTitle:'Hardware Metrics',hardwareMetricsCopy:'Live trend charts for SOC, GPU, MEM, NSP temperature and aggregate CPU frequency.',temperatureTrend:'Temperature Trend',freqTrend:'Total Frequency Trend',statusIdle:'Pipeline idle',statusIdleCopy:'Pipeline is stopped and can be started from the top controls.',statusProcessing:'Pipeline processing',statusProcessingCopy:'Runtime is running and waiting for the first camera frame.',statusDegraded:'Runtime degraded',statusDegradedCopy:'Frame age, low FPS, or metadata parser health needs attention.',statusAlerting:'Attention required',statusAlertingCopy:'Runtime reported an error or event alert; inspect health and events.'}
       };
       Object.assign(i18n.zh, extraI18n.zh);
       Object.assign(i18n.en, extraI18n.en);
@@ -563,3 +647,39 @@ const i18n = {
       window.setInterval(refreshHardwareMetrics, 5000);
       window.addEventListener("resize", drawHardwareCharts);
     })();
+
+(function () {
+  const links = Array.from(document.querySelectorAll('.nav-link[href^="#"]'));
+  const sections = links
+    .map(link => ({link, target: document.querySelector(link.getAttribute('href'))}))
+    .filter(item => item.target);
+  if (!sections.length) return;
+
+  function setActiveNav() {
+    const probe = window.scrollY + 120;
+    let active = sections[0];
+    sections.forEach(item => {
+      if (item.target.offsetTop <= probe) active = item;
+    });
+    sections.forEach(item => {
+      if (item.link.hidden || item.link.getAttribute('aria-hidden') === 'true') {
+        item.link.classList.remove('active');
+        item.link.removeAttribute('aria-current');
+        return;
+      }
+      const isActive = item === active;
+      item.link.classList.toggle('active', isActive);
+      if (isActive) item.link.setAttribute('aria-current', 'true');
+      else item.link.removeAttribute('aria-current');
+    });
+  }
+
+  links.forEach(link => {
+    link.addEventListener('click', () => {
+      window.setTimeout(setActiveNav, 80);
+    });
+  });
+  window.addEventListener('scroll', setActiveNav, {passive: true});
+  window.addEventListener('resize', setActiveNav);
+  setActiveNav();
+})();
