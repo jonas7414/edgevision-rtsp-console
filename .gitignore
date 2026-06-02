@@ -28,3 +28,4 @@ static/snapshots/*.svg
 
 .codex/
 .config_versions/
+AGENTS.md

@@ -82,6 +82,10 @@ class GstWorker:
         self.pipeline_description = None
         self.bus_messages = []
         self.last_bus_message = None
+        self.effective_rtsp_protocol = None
+        self.auto_restart_count = 0
+        self.last_restart_reason = None
+        self.last_restart_time = None
 
         self._refresh_model_status()
         self.snapshot_dir.mkdir(parents=True, exist_ok=True)
@@ -106,6 +110,7 @@ class GstWorker:
         self.event_cooldown_seconds = float(self.config.get("event_cooldown_seconds", 2.0))
         self.snapshot_interval_seconds = float(self.config.get("snapshot_interval_seconds", self.event_cooldown_seconds))
         self.max_events_per_metadata = int(self.config.get("max_events_per_metadata", 20))
+        self.auto_restart = self.config.get("auto_restart", {})
 
     def update_config(self, config):
         with self._state_lock:
@@ -135,11 +140,15 @@ class GstWorker:
 
     def start(self):
         ok, error = validate_active_mode(self.config, check_files=True)
+        safety_error = None if ok else error
+        if ok:
+            safety_error = self._runtime_safety_error()
         with self._state_lock:
-            if not ok:
-                self.model_switch_error = error
-                self.last_error_message = error
+            if safety_error:
+                self.model_switch_error = safety_error
+                self.last_error_message = safety_error
                 self.pipeline_state = "ERROR"
+                self._record_bus_message_locked("error", "CONFIG_ERROR", "worker", safety_error)
                 return False
             self.model_switch_error = None
             if self._running:
@@ -148,6 +157,22 @@ class GstWorker:
             self._running = True
             self.thread.start()
             return True
+
+    def _runtime_safety_error(self):
+        if self.source.get("type") != "rtsp":
+            return None
+        protocol = str(self.source.get("rtsp_protocol", "tcp")).strip().lower()
+        if protocol != "udp":
+            return None
+        unsafe_modes = {"POSE_DETECTION", "SEGMENTATION", "MONO_DEPTH", "PARALLEL"}
+        mode_id = self.active_profile.get("mode_id")
+        if mode_id not in unsafe_modes:
+            return None
+        return (
+            f"RTSP UDP is blocked for {mode_id}: the Qualcomm heavy pipeline can crash in native "
+            "GStreamer/QNN plugins before Python can catch an error. Select TCP for this mode, "
+            "or switch to a lighter mode before testing UDP."
+        )
 
     def stop(self):
         with self._state_lock:
@@ -236,6 +261,7 @@ class GstWorker:
                 "detection_module": self.detection_module,
                 "confidence_threshold": self.confidence_threshold,
                 "source": self.source,
+                "effective_rtsp_protocol": self.effective_rtsp_protocol,
                 "preview_fps_config": self.config.get("preview_fps", {}),
                 "enable_snapshot": self.enable_snapshot,
                 "active_mode_snapshot_enabled": self._active_mode_snapshot_enabled(),
@@ -244,6 +270,10 @@ class GstWorker:
                 "pipeline_description": self._truncate_text(self.pipeline_description, 4000),
                 "last_bus_message": self._make_json_safe(self.last_bus_message),
                 "bus_messages": self._make_json_safe(self.bus_messages[-50:]),
+                "auto_restart": self._make_json_safe(self.auto_restart),
+                "auto_restart_count": self.auto_restart_count,
+                "last_restart_reason": self.last_restart_reason,
+                "last_restart_time": self.last_restart_time,
             }
 
     def _run_pipeline(self):
@@ -290,6 +320,9 @@ class GstWorker:
                         self.last_snapshot_by_key = {}
                         self.bus_messages = []
                         self.last_bus_message = None
+                        self.auto_restart_count = 0
+                        self.last_restart_reason = None
+                        self.last_restart_time = None
                     self.last_error_message = None
                     self.pipeline_state = "STARTING" if restart_count == 0 else "RECONNECTING"
                     self.pipeline_description = description
@@ -298,7 +331,7 @@ class GstWorker:
                             "info",
                             "RESTART",
                             "worker",
-                            f"Restarting live pipeline after EOS, attempt {restart_count}",
+                            f"Restarting live pipeline after {self.last_restart_reason or 'source interruption'}, attempt {restart_count}",
                         )
 
                 pipeline.set_state(Gst.State.PLAYING)
@@ -316,24 +349,21 @@ class GstWorker:
                 if bus:
                     bus.remove_signal_watch()
                 with self._state_lock:
-                    source_type = self.source.get("type")
-                    video_should_loop = source_type == "video" and bool(self.source.get("video_loop", True))
-                    restart_source = (
-                        self._running
-                        and self.pipeline_state == "EOS"
-                        and (source_type in ("rtsp", "camera") or video_should_loop)
-                    )
+                    restart_source, restart_reason = self._should_restart_pipeline_locked(restart_count)
                     self.pipeline = None
                     self.loop = None
                     self.bus = None
                     if restart_source:
                         restart_count += 1
+                        self.auto_restart_count = restart_count
+                        self.last_restart_reason = restart_reason
+                        self.last_restart_time = datetime.now(timezone.utc).isoformat()
                         self.pipeline_state = "RECONNECTING"
                         self._record_bus_message_locked(
                             "warning",
                             "RECONNECTING",
                             "worker",
-                            f"Source reached EOS; reconnecting attempt {restart_count}",
+                            f"{restart_reason}; reconnecting attempt {restart_count}",
                         )
                     else:
                         self._running = False
@@ -341,7 +371,7 @@ class GstWorker:
                             self.pipeline_state = "STOPPED"
 
                 if restart_source:
-                    time.sleep(min(5.0, 0.5 * restart_count))
+                    time.sleep(self._restart_delay_seconds(restart_count))
                     continue
 
                 with self.frame_condition:
@@ -349,6 +379,64 @@ class GstWorker:
                     self.latest_jpeg_sequence += 1
                     self.frame_condition.notify_all()
                 break
+
+    def _restart_delay_seconds(self, restart_count):
+        initial = float(self.auto_restart.get("initial_delay_seconds", 1.0))
+        max_delay = float(self.auto_restart.get("max_delay_seconds", 10.0))
+        if max_delay < initial:
+            max_delay = initial
+        return min(max_delay, initial * max(1, restart_count))
+
+    def _should_restart_pipeline_locked(self, restart_count):
+        if not self._running:
+            return False, None
+        source_type = self.source.get("type")
+        video_should_loop = source_type == "video" and bool(self.source.get("video_loop", True))
+        if self.pipeline_state == "EOS":
+            if video_should_loop:
+                return True, "Source reached EOS"
+            if source_type in ("rtsp", "camera") and self._auto_restart_allowed_locked(restart_count):
+                return True, "Source reached EOS"
+            return False, None
+        if self.pipeline_state != "ERROR":
+            return False, None
+        if not self._auto_restart_allowed_locked(restart_count):
+            return False, None
+        if not self._is_recoverable_source_error_locked(source_type):
+            return False, None
+        return True, "Recoverable source error"
+
+    def _auto_restart_allowed_locked(self, restart_count):
+        if not bool(self.auto_restart.get("enabled", True)):
+            return False
+        max_attempts = int(self.auto_restart.get("max_attempts", 0) or 0)
+        return not (max_attempts and restart_count >= max_attempts)
+
+    def _is_recoverable_source_error_locked(self, source_type):
+        if source_type not in ("rtsp", "camera"):
+            return False
+        message = self.last_bus_message or {}
+        source = str(message.get("source") or "").lower()
+        text = " ".join(
+            str(message.get(key) or "")
+            for key in ("message", "debug")
+        ).lower()
+        if source_type == "rtsp":
+            if "rtspsrc" in source or "rtspsrc" in text:
+                return True
+            return any(token in text for token in (
+                "could not read from resource",
+                "could not receive message",
+                "parse error",
+                "connection",
+                "timeout",
+            ))
+        if source_type == "camera":
+            if any(token in source for token in ("qtiqmmfsrc", "v4l2src", "camera")):
+                return True
+            return any(token in text for token in ("camera", "device", "resource"))
+        return False
+
 
     def _connect_sinks(self, pipeline):
         appsink = pipeline.get_by_name("appsink")
@@ -379,6 +467,8 @@ class GstWorker:
             return self._classification_launch(source)
         if mode == "SEGMENTATION":
             return self._segmentation_launch(source)
+        if mode == "MONO_DEPTH":
+            return self._mono_depth_launch(source)
         if mode == "POSE_DETECTION":
             return self._pose_launch(source)
         if mode == "PARALLEL":
@@ -406,7 +496,12 @@ class GstWorker:
                 "queue ! tee name=split"
             )
         latency = int(self.source.get("rtsp_latency", 100))
-        rtsp_protocol = " protocols=tcp" if self.active_profile.get("mode_id") in ("POSE_DETECTION", "SEGMENTATION", "PARALLEL") else ""
+        protocol = str(self.source.get("rtsp_protocol", "tcp")).strip().lower()
+        if protocol not in ("tcp", "udp"):
+            protocol = "tcp"
+        with self._state_lock:
+            self.effective_rtsp_protocol = protocol
+        rtsp_protocol = f" protocols={protocol}"
         return (
             f"rtspsrc location={_prop(self.source.get('rtsp_url', ''))}{rtsp_protocol} latency={latency} ! queue ! "
             "rtph264depay ! h264parse config-interval=1 ! "
@@ -426,7 +521,7 @@ class GstWorker:
         source_type = self.source.get("type")
         if mode_id == "POSE_DETECTION" and source_type == "video":
             return "queue max-size-buffers=6 max-size-bytes=0 max-size-time=0"
-        if source_type in ("rtsp", "camera") or mode_id in ("POSE_DETECTION", "SEGMENTATION", "PARALLEL"):
+        if source_type in ("rtsp", "camera") or mode_id in ("POSE_DETECTION", "SEGMENTATION", "MONO_DEPTH", "PARALLEL"):
             return "queue leaky=downstream max-size-buffers=2 max-size-bytes=0 max-size-time=0"
         return "queue"
 
@@ -447,7 +542,7 @@ class GstWorker:
         return " ".join(parts)
 
     def _preview_framerate(self):
-        if self.active_profile.get("mode_id") in ("POSE_DETECTION", "SEGMENTATION", "PARALLEL"):
+        if self.active_profile.get("mode_id") in ("POSE_DETECTION", "SEGMENTATION", "MONO_DEPTH", "PARALLEL"):
             return "3/1"
         return "8/1"
 
@@ -463,7 +558,7 @@ class GstWorker:
                 "displaytee. ! queue leaky=downstream max-size-buffers=2 max-size-bytes=0 max-size-time=0 ! "
                 "fakesink sync=false"
             )
-        if self.config.get("enable_flask_stream", True) and self.active_profile.get("mode_id") not in ("POSE_DETECTION", "SEGMENTATION", "PARALLEL"):
+        if self.config.get("enable_flask_stream", True) and self.active_profile.get("mode_id") not in ("POSE_DETECTION", "SEGMENTATION", "MONO_DEPTH", "PARALLEL"):
             branches.append(
                 "displaytee. ! queue leaky=downstream max-size-buffers=2 max-size-bytes=0 max-size-time=0 ! "
                 "qtivtransform ! video/x-raw,format=BGRA ! videoconvert ! video/x-raw,format=BGR ! jpegenc ! appsink name=appsink emit-signals=true sync=false max-buffers=1 drop=true"
@@ -542,6 +637,19 @@ class GstWorker:
             self._postprocess_launch(profile, "segmentation"), "! video/x-raw,format=BGRA,width=256,height=144 ! queue leaky=downstream max-size-buffers=1 max-size-bytes=0 max-size-time=0 ! composer.",
         ])
 
+    def _mono_depth_launch(self, source):
+        profile = self.active_profile
+        return " ".join([
+            source,
+            self._video_clock_branch(),
+            "split. !", self._inference_queue(), "! qtimlvconverter image-disposition=stretch ! queue !",
+            self._delegate_launch(profile["model_path"]), "! queue !",
+            self._postprocess_launch(profile, "monodepth"), "! video/x-raw,format=BGRA,width=256,height=256 !",
+            "queue leaky=downstream max-size-buffers=1 max-size-bytes=0 max-size-time=0 !",
+            "qtivtransform ! video/x-raw,format=BGRA,width=1280,height=720 !",
+            self._heavy_display_launch(),
+        ])
+
     def _pose_launch(self, source):
         pose_profile = self.active_profile
         object_profile = self.config.get("modes", {}).get("OBJECT_DETECTION", {})
@@ -585,8 +693,8 @@ class GstWorker:
         profile = self.active_profile
         object_profile = profile["object_detection"]
         classification_profile = profile["classification"]
-        pose_profile = profile["pose_detection"]
         segmentation_profile = profile["segmentation"]
+        depth_profile = profile["mono_depth"]
         composer = " ".join(filter(None, [
             "qtivcomposer name=composer background=0",
             self._composer_live_options(),
@@ -595,19 +703,9 @@ class GstWorker:
             'sink_2::position="<960, 0>" sink_2::dimensions="<960, 540>" '
             'sink_3::position="<990, 45>" sink_3::dimensions="<320, 180>" '
             'sink_4::position="<0, 540>" sink_4::dimensions="<960, 540>" '
-            'sink_5::position="<0, 540>" sink_5::dimensions="<180, 360>" '
-            'sink_6::position="<780, 540>" sink_6::dimensions="<180, 360>" '
-            'sink_7::position="<960, 540>" sink_7::dimensions="<960, 540>" '
-            'sink_8::position="<960, 540>" sink_8::dimensions="<960, 540>" sink_8::alpha=0.25',
+            'sink_5::position="<0, 540>" sink_5::dimensions="<960, 540>" sink_5::alpha=0.25 '
+            'sink_6::position="<960, 540>" sink_6::dimensions="<960, 540>"',
         ]))
-        detection_settings = _settings(object_profile.get("confidence_threshold") or 75.0)
-        pose_detection_post = " ".join([
-            "qtimlpostprocess name=parallel_pose_person_detection",
-            f"settings={detection_settings}",
-            "results=2",
-            f"module={object_profile.get("module", "yolov8")}",
-            f"labels={_prop(object_profile.get("label_path", "/etc/labels/yolox.json"))}",
-        ])
         return " ".join([
             source,
             self._video_clock_branch(),
@@ -620,20 +718,10 @@ class GstWorker:
             "split. !", self._inference_queue(), "! qtimlvconverter ! queue !", self._delegate_launch(classification_profile["model_path"]), "! queue !",
             self._parallel_postprocess_launch(classification_profile, 1), "! video/x-raw,format=BGRA,width=640,height=360 ! queue leaky=downstream max-size-buffers=1 max-size-bytes=0 max-size-time=0 ! composer.",
             "split. !", self._inference_queue(), "! composer.",
-            "split. ! queue ! qtimetamux name=parallel_pose_metamux0 ! queue ! tee name=parallel_pose_meta0",
-            "split. !", self._inference_queue(), "! qtimlvconverter mode=image-batch-non-cumulative ! queue !",
-            self._delegate_launch(object_profile["model_path"]), "! queue !",
-            pose_detection_post, "! text/x-raw ! queue ! parallel_pose_metamux0.",
-            "parallel_pose_meta0. ! queue ! qtimetamux name=parallel_pose_metamux1 ! queue ! tee name=parallel_pose_meta1",
-            "parallel_pose_meta0. !", self._inference_queue(), "! qtimlvconverter mode=roi-batch-cumulative image-disposition=centre ! queue !",
-            self._delegate_launch(pose_profile["model_path"]), "! queue !",
-            self._parallel_postprocess_launch(pose_profile, 2), "! text/x-raw ! queue ! parallel_pose_metamux1.",
-            "parallel_pose_meta1. ! queue ! qtivsplit name=parallel_pose_roisplit",
-            "parallel_pose_roisplit. ! video/x-raw,format=RGBA,width=240,height=480 ! queue ! composer.",
-            "parallel_pose_roisplit. ! video/x-raw,format=RGBA,width=240,height=480 ! queue ! composer.",
-            "split. !", self._inference_queue(), "! composer.",
             "split. !", self._inference_queue(), "! qtimlvconverter ! queue !", self._delegate_launch(segmentation_profile["model_path"]), "! queue !",
-            self._parallel_postprocess_launch(segmentation_profile, 3), "! video/x-raw,format=BGRA,width=256,height=144 ! queue leaky=downstream max-size-buffers=1 max-size-bytes=0 max-size-time=0 ! composer.",
+            self._parallel_postprocess_launch(segmentation_profile, 2), "! video/x-raw,format=BGRA,width=256,height=144 ! queue leaky=downstream max-size-buffers=1 max-size-bytes=0 max-size-time=0 ! composer.",
+            "split. !", self._inference_queue(), "! qtimlvconverter image-disposition=stretch ! queue !", self._delegate_launch(depth_profile["model_path"]), "! queue !",
+            self._parallel_postprocess_launch(depth_profile, 3), "! video/x-raw,format=BGRA,width=256,height=256 ! queue leaky=downstream max-size-buffers=1 max-size-bytes=0 max-size-time=0 ! composer.",
         ])
 
     def _on_new_sample(self, sink):
@@ -794,7 +882,7 @@ class GstWorker:
             self.last_snapshot_by_key[key] = time.time()
 
     def _frame_snapshot_modes(self):
-        return {"CLASSIFICATION", "POSE_DETECTION", "SEGMENTATION", "PARALLEL"}
+        return {"CLASSIFICATION", "POSE_DETECTION", "SEGMENTATION", "MONO_DEPTH", "PARALLEL"}
 
     def maybe_insert_frame_snapshot_event(self):
         mode_id = self.active_profile.get("mode_id")

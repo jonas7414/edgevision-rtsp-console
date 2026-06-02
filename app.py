@@ -24,6 +24,7 @@ from config_manager import (
     normalize_config,
     save_config,
     set_active_mode,
+    set_auto_restart,
     set_preview_fps,
     set_source,
     validate_active_mode,
@@ -564,7 +565,7 @@ def _config_summary(config_value):
     active_mode = normalized.get("active_mode")
     active_profile = get_active_mode_profile(normalized)
     if active_mode == "PARALLEL":
-        groups = ("object_detection", "classification", "pose_detection", "segmentation")
+        groups = ("object_detection", "classification", "segmentation", "mono_depth")
         sub_profiles = [active_profile.get(group, {}) for group in groups]
         model_path = ", ".join(profile.get("model_path", "") for profile in sub_profiles if profile.get("model_path"))
         label_path = ", ".join(profile.get("label_path", "") for profile in sub_profiles if profile.get("label_path"))
@@ -582,6 +583,7 @@ def _config_summary(config_value):
         "module": module,
         "mode_count": len(normalized.get("modes", {})),
         "preview_fps": normalized.get("preview_fps", {}),
+        "auto_restart": normalized.get("auto_restart", {}),
         "enable_snapshot": normalized.get("enable_snapshot"),
         "snapshot_interval_seconds": normalized.get("snapshot_interval_seconds"),
         "snapshot_modes": {mode_id: bool(profile.get("enable_snapshot", True)) for mode_id, profile in normalized.get("modes", {}).items()},
@@ -850,6 +852,7 @@ def index():
         modes=config.get("modes", {}),
         source=config.get("source", {}),
         preview_fps=config.get("preview_fps", {}),
+        auto_restart=config.get("auto_restart", {}),
         video_files=_video_files(),
         model_switch_error=worker.get_status().get("model_switch_error"),
     )
@@ -1224,6 +1227,7 @@ def update_source():
             camera_height=payload.get("camera_height"),
             camera_framerate=payload.get("camera_framerate"),
             rtsp_latency=payload.get("rtsp_latency"),
+            rtsp_protocol=payload.get("rtsp_protocol"),
         )
         _save_config_with_version(updated_config, reason="source_update")
         reload_runtime_config()
@@ -1254,6 +1258,30 @@ def update_preview_settings():
             return jsonify({"ok": False, "error": str(exc)}), 400
     if request.is_json:
         return jsonify({"ok": True, "preview_fps": config.get("preview_fps", {})})
+    return redirect(url_for("index"))
+
+
+@app.route("/settings/auto-restart", methods=["POST"])
+def update_auto_restart_settings():
+    payload = request.get_json(silent=True) if request.is_json else request.form
+    enabled_value = payload.get("auto_restart_enabled")
+    if not request.is_json:
+        enabled_value = _payload_last(payload, "auto_restart_enabled")
+    try:
+        updated_config = set_auto_restart(
+            load_config(CONFIG_PATH),
+            enabled=_payload_bool(enabled_value, default=False),
+            max_attempts=payload.get("auto_restart_max_attempts"),
+            initial_delay_seconds=payload.get("auto_restart_initial_delay"),
+            max_delay_seconds=payload.get("auto_restart_max_delay"),
+        )
+        _save_config_with_version(updated_config, reason="auto_restart_update")
+        reload_runtime_config()
+    except Exception as exc:
+        if request.is_json:
+            return jsonify({"ok": False, "error": str(exc)}), 400
+    if request.is_json:
+        return jsonify({"ok": True, "auto_restart": config.get("auto_restart", {})})
     return redirect(url_for("index"))
 
 

@@ -9,7 +9,8 @@
     "camera_id": 0,
     "camera_width": 1280,
     "camera_height": 720,
-    "camera_framerate": "30/1"
+    "camera_framerate": "30/1",
+    "rtsp_protocol": "tcp"
   },
   "enable_wayland_display": true,
   "enable_flask_stream": true,
@@ -74,10 +75,23 @@
       "description": "Run semantic segmentation overlay.",
       "enable_snapshot": true
     },
+    "MONO_DEPTH": {
+      "display_name": "Mono Depth",
+      "display_name_zh": "\u55ae\u76ee\u6df1\u5ea6",
+      "model_path": "/etc/models/midas_quantized.tflite",
+      "label_path": "labels/monodepth_grayscale.json",
+      "module": "midas-v2",
+      "confidence_threshold": null,
+      "results": null,
+      "metadata_events": false,
+      "description": "Estimate depth from a single video stream using MiDaS.",
+      "description_zh": "\u4f7f\u7528 MiDaS \u5f9e\u55ae\u4e00\u5f71\u50cf\u4e32\u6d41\u4f30\u6e2c\u6df1\u5ea6\u3002",
+      "enable_snapshot": true
+    },
     "PARALLEL": {
       "display_name": "Parallel Inference",
       "metadata_events": false,
-      "description": "Run object detection, classification, pose detection, and segmentation side by side.",
+      "description": "Run object detection, classification, semantic segmentation, and mono depth side by side.",
       "object_detection": {
         "model_path": "/etc/models/yolox_quantized.tflite",
         "label_path": "/etc/labels/yolox.json",
@@ -92,20 +106,25 @@
         "confidence_threshold": 40.0,
         "results": 2
       },
-      "pose_detection": {
-        "model_path": "/etc/models/hrnet_pose_quantized.tflite",
-        "label_path": "/etc/labels/hrnet_pose.json",
-        "settings_path": "/etc/labels/hrnet_pose_settings.json",
-        "module": "hrnet",
-        "results": 2
-      },
       "segmentation": {
         "model_path": "/etc/models/deeplabv3_plus_mobilenet_quantized.tflite",
         "label_path": "labels/deeplabv3_resnet50_overlay.json",
         "module": "deeplab-argmax"
       },
-      "enable_snapshot": true
+      "enable_snapshot": true,
+      "description_zh": "\u4ee5\u56db\u5206\u5272\u756b\u9762\u540c\u6642\u57f7\u884c\u7269\u4ef6\u5075\u6e2c\u3001\u5206\u985e\u3001\u8a9e\u610f\u5206\u5272\u8207\u55ae\u76ee\u6df1\u5ea6\u3002",
+      "mono_depth": {
+        "model_path": "/etc/models/midas_quantized.tflite",
+        "label_path": "labels/monodepth_grayscale.json",
+        "module": "midas-v2"
+      }
     }
   },
-  "snapshot_interval_seconds": 10.0
+  "snapshot_interval_seconds": 10.0,
+  "auto_restart": {
+    "enabled": true,
+    "max_attempts": 0,
+    "initial_delay_seconds": 1.0,
+    "max_delay_seconds": 10.0
+  }
 }
