@@ -174,6 +174,7 @@ const i18n = {
         frame_age_seconds: status.frame_age_seconds,
         latest_frame_size: status.latest_frame_size,
         last_frame_time: status.last_frame_time,
+        enable_wayland_display: status.enable_wayland_display,
         last_error_message: status.last_error_message,
         model_switch_error: status.model_switch_error,
         metadata_count: status.metadata_count,
@@ -515,6 +516,7 @@ const i18n = {
         {key:"nsp", label:"NSP", color:"#a78bfa"}
       ];
       const freqSeries = [{key:"total_ghz", label:"TOTAL", color:"#22d3ee"}];
+      const chartHover = {};
       function finite(value) { const n = Number(value); return Number.isFinite(n) ? n : null; }
       function ghzFromKhz(value) { const n = finite(value); return n === null ? null : n / 1000000; }
       function fmt(value, suffix, digits) { const n = finite(value); return n === null ? "-" : n.toFixed(digits) + suffix; }
@@ -544,9 +546,75 @@ const i18n = {
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         return {ctx, width, height};
       }
+      function bindChartHover(canvas) {
+        if (canvas.dataset.hoverBound === "true") return;
+        canvas.dataset.hoverBound = "true";
+        canvas.addEventListener("mousemove", event => {
+          const rect = canvas.getBoundingClientRect();
+          chartHover[canvas.id] = {
+            x: event.clientX - rect.left,
+            y: event.clientY - rect.top
+          };
+          drawHardwareCharts();
+        });
+        canvas.addEventListener("mouseleave", () => {
+          delete chartHover[canvas.id];
+          drawHardwareCharts();
+        });
+      }
+      function drawChartTooltip(ctx, width, height, pad, target, options) {
+        const timestamp = target.time ? new Date(target.time) : null;
+        const timeText = timestamp && !Number.isNaN(timestamp.getTime())
+          ? timestamp.toLocaleTimeString([], {hour:"2-digit", minute:"2-digit", second:"2-digit"})
+          : "";
+        const valueText = target.series.label + " " + fmt(target.value, " " + options.unit, options.tooltipDigits);
+        const lines = timeText ? [valueText, timeText] : [valueText];
+        ctx.save();
+        ctx.strokeStyle = "rgba(226,232,240,.42)";
+        ctx.lineWidth = 1;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(target.x, pad.top);
+        ctx.lineTo(target.x, height - pad.bottom);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = "#020617";
+        ctx.strokeStyle = target.series.color;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(target.x, target.y, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.font = "12px Inter, system-ui, sans-serif";
+        const tooltipW = Math.max(...lines.map(line => ctx.measureText(line).width)) + 18;
+        const tooltipH = lines.length * 17 + 12;
+        let x = target.x + 12;
+        let y = target.y - tooltipH - 12;
+        if (x + tooltipW > width - 8) x = target.x - tooltipW - 12;
+        if (y < 8) y = target.y + 12;
+        if (y + tooltipH > height - 8) y = height - tooltipH - 8;
+        ctx.fillStyle = "rgba(2,6,23,.94)";
+        ctx.strokeStyle = "rgba(148,163,184,.42)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(x, y, tooltipW, tooltipH, 6);
+        else ctx.rect(x, y, tooltipW, tooltipH);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = target.series.color;
+        ctx.font = "700 12px Inter, system-ui, sans-serif";
+        ctx.fillText(lines[0], x + 9, y + 18);
+        if (lines[1]) {
+          ctx.fillStyle = "#91a0b4";
+          ctx.font = "11px Inter, system-ui, sans-serif";
+          ctx.fillText(lines[1], x + 9, y + 35);
+        }
+        ctx.restore();
+      }
       function drawChart(canvasId, history, series, options) {
         const canvas = document.getElementById(canvasId);
         if (!canvas) return;
+        bindChartHover(canvas);
         const chart = resizeCanvas(canvas);
         const ctx = chart.ctx;
         const width = chart.width;
@@ -587,6 +655,7 @@ const i18n = {
         }
         const xFor = index => pad.left + (history.length <= 1 ? plotW : plotW * index / (history.length - 1));
         const yFor = value => pad.top + plotH - ((value - min) / (max - min)) * plotH;
+        const points = [];
         series.forEach(item => {
           ctx.strokeStyle = item.color;
           ctx.lineWidth = 2;
@@ -597,6 +666,7 @@ const i18n = {
             if (value === null) { started = false; return; }
             const x = xFor(index);
             const y = yFor(value);
+            points.push({x, y, value, time: point.time, series: item});
             if (!started) { ctx.moveTo(x, y); started = true; } else { ctx.lineTo(x, y); }
           });
           ctx.stroke();
@@ -610,10 +680,19 @@ const i18n = {
         });
         ctx.fillStyle = "#91a0b4";
         ctx.fillText(options.unit, width - pad.right - 28, height - 8);
+        const hover = chartHover[canvasId];
+        if (hover && points.length) {
+          let nearest = null;
+          points.forEach(point => {
+            const distance = Math.hypot(point.x - hover.x, point.y - hover.y);
+            if (!nearest || distance < nearest.distance) nearest = {...point, distance};
+          });
+          if (nearest && nearest.distance <= 18) drawChartTooltip(ctx, width, height, pad, nearest, options);
+        }
       }
       function drawHardwareCharts() {
-        drawChart("temperature-chart", metricHistory.temperature, temperatureSeries, {unit:"C", step:5, minMargin:2, axisDigits:0, emptyText: lang === "zh" ? "等待硬體溫度資料" : "Waiting for hardware temperature"});
-        drawChart("freq-chart", metricHistory.freq, freqSeries, {unit:"GHz", step:.5, minMargin:.2, axisDigits:1, minValue:0, emptyText: lang === "zh" ? "等待總頻率資料" : "Waiting for total frequency"});
+        drawChart("temperature-chart", metricHistory.temperature, temperatureSeries, {unit:"C", step:5, minMargin:2, axisDigits:0, tooltipDigits:1, emptyText: lang === "zh" ? "等待硬體溫度資料" : "Waiting for hardware temperature"});
+        drawChart("freq-chart", metricHistory.freq, freqSeries, {unit:"GHz", step:.5, minMargin:.2, axisDigits:1, tooltipDigits:2, minValue:0, emptyText: lang === "zh" ? "等待總頻率資料" : "Waiting for total frequency"});
       }
       async function refreshHardwareMetrics() {
         try {

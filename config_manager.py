@@ -400,6 +400,13 @@ def set_auto_restart(config, enabled=None, max_attempts=None, initial_delay_seco
     return normalized
 
 
+def set_wayland_display(config, enabled=None):
+    normalized = normalize_config(config)
+    if enabled is not None:
+        normalized["enable_wayland_display"] = _normalize_bool(enabled, True)
+    return normalized
+
+
 def validate_mode_profile(profile, mode_id=None, check_files=True):
     mode_id = _normalize_mode_id(mode_id or profile.get("mode_id"))
     errors = []

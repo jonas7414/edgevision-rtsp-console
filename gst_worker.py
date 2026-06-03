@@ -263,6 +263,7 @@ class GstWorker:
                 "source": self.source,
                 "effective_rtsp_protocol": self.effective_rtsp_protocol,
                 "preview_fps_config": self.config.get("preview_fps", {}),
+                "enable_wayland_display": self.config.get("enable_wayland_display", True),
                 "enable_snapshot": self.enable_snapshot,
                 "active_mode_snapshot_enabled": self._active_mode_snapshot_enabled(),
                 "snapshot_interval_seconds": self.snapshot_interval_seconds,

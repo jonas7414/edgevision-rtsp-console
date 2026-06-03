@@ -12,7 +12,7 @@
     "video_loop": true,
     "rtsp_protocol": "tcp"
   },
-  "enable_wayland_display": true,
+  "enable_wayland_display": false,
   "enable_flask_stream": true,
   "enable_event_db": true,
   "db_path": "events.db",

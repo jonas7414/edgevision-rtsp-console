@@ -27,6 +27,7 @@ from config_manager import (
     set_auto_restart,
     set_preview_fps,
     set_source,
+    set_wayland_display,
     validate_active_mode,
     validate_mode_profile,
 )
@@ -851,6 +852,7 @@ def index():
         active_profile=active_profile,
         modes=config.get("modes", {}),
         source=config.get("source", {}),
+        enable_wayland_display=config.get("enable_wayland_display", True),
         preview_fps=config.get("preview_fps", {}),
         auto_restart=config.get("auto_restart", {}),
         video_files=_video_files(),
@@ -1282,6 +1284,40 @@ def update_auto_restart_settings():
             return jsonify({"ok": False, "error": str(exc)}), 400
     if request.is_json:
         return jsonify({"ok": True, "auto_restart": config.get("auto_restart", {})})
+    return redirect(url_for("index"))
+
+
+@app.route("/settings/wayland-display", methods=["POST"])
+def update_wayland_display_settings():
+    payload = request.get_json(silent=True) if request.is_json else request.form
+    payload = payload or {}
+    if request.is_json:
+        disabled_value = payload.get("disable_wayland_display")
+        enabled_value = payload.get("enable_wayland_display")
+    else:
+        disabled_value = _payload_last(payload, "disable_wayland_display")
+        enabled_value = _payload_last(payload, "enable_wayland_display")
+    if disabled_value is not None:
+        enabled = not _payload_bool(disabled_value, default=False)
+    else:
+        enabled = _payload_bool(enabled_value, default=False)
+    try:
+        was_running = worker.is_running()
+        if was_running:
+            worker.stop()
+        updated_config = set_wayland_display(
+            load_config(CONFIG_PATH),
+            enabled=enabled,
+        )
+        _save_config_with_version(updated_config, reason="wayland_display_update")
+        reload_runtime_config()
+        if was_running:
+            worker.start()
+    except Exception as exc:
+        if request.is_json:
+            return jsonify({"ok": False, "error": str(exc)}), 400
+    if request.is_json:
+        return jsonify({"ok": True, "enable_wayland_display": config.get("enable_wayland_display", True)})
     return redirect(url_for("index"))
 
 
