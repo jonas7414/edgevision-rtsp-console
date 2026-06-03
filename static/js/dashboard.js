@@ -17,8 +17,12 @@ const i18n = {
     const debugCard = document.querySelector(".debug-card");
     const debugToggle = document.getElementById("debug-toggle");
     const debugNavLink = document.getElementById("debug-nav-link");
+    const themeSelect = document.getElementById("theme-select");
+    const themeChoices = ["dark", "light-clean", "light-sky", "light-mint"];
     let sidebarVisible = localStorage.getItem("sidebarVisible") !== "false";
     let debugVisible = localStorage.getItem("debugVisible") === "true";
+    let dashboardTheme = localStorage.getItem("dashboardTheme") || "dark";
+    if (!themeChoices.includes(dashboardTheme)) dashboardTheme = "dark";
 
     function setSidebarVisible(visible) {
       sidebarVisible = visible;
@@ -66,16 +70,30 @@ const i18n = {
       }
     }
 
+    function setDashboardTheme(theme) {
+      dashboardTheme = themeChoices.includes(theme) ? theme : "dark";
+      localStorage.setItem("dashboardTheme", dashboardTheme);
+      if (dashboardTheme === "dark") document.body.removeAttribute("data-theme");
+      else document.body.dataset.theme = dashboardTheme;
+      if (themeSelect) themeSelect.value = dashboardTheme;
+    }
+
     function applyLang() {
       document.documentElement.lang = lang === 'zh' ? 'zh-Hant' : 'en';
       document.getElementById('lang-btn').textContent = lang === 'zh' ? 'EN' : '中';
       document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = i18n[lang][el.dataset.i18n] || el.textContent; });
       document.querySelectorAll('[data-zh][data-en]').forEach(el => { el.textContent = lang === 'zh' ? el.dataset.zh : el.dataset.en; });
+      if (themeSelect) {
+        themeSelect.querySelectorAll("[data-zh][data-en]").forEach(option => { option.textContent = lang === "zh" ? option.dataset.zh : option.dataset.en; });
+        themeSelect.setAttribute("aria-label", lang === "zh" ? "主題" : "Theme");
+      }
       updateRunPill(runPill.dataset.i18nState || 'stopped');
       setSidebarVisible(sidebarVisible);
       setDebugVisible(debugVisible);
+      setDashboardTheme(dashboardTheme);
     }
     document.getElementById('lang-btn').addEventListener('click', () => { lang = lang === 'zh' ? 'en' : 'zh'; localStorage.setItem('lang', lang); applyLang(); });
+    if (themeSelect) themeSelect.addEventListener("change", () => setDashboardTheme(themeSelect.value));
     if (sidebarToggle) sidebarToggle.addEventListener("click", () => setSidebarVisible(false));
     if (sidebarRestore) sidebarRestore.addEventListener("click", () => setSidebarVisible(true));
     debugToggle.addEventListener("click", () => setDebugVisible(!debugVisible));
@@ -562,7 +580,20 @@ const i18n = {
           drawHardwareCharts();
         });
       }
+      function chartPalette() {
+        const isLight = (document.body.dataset.theme || "").startsWith("light");
+        return {
+          background: isLight ? "#f8fafc" : "#07101a",
+          grid: isLight ? "rgba(100,116,139,.22)" : "rgba(148,163,184,.18)",
+          axis: isLight ? "#64748b" : "#91a0b4",
+          tooltipBackground: isLight ? "rgba(255,255,255,.96)" : "rgba(2,6,23,.94)",
+          tooltipBorder: isLight ? "rgba(100,116,139,.34)" : "rgba(148,163,184,.42)",
+          tooltipText: isLight ? "#475569" : "#91a0b4",
+          nodeBackground: isLight ? "#ffffff" : "#020617"
+        };
+      }
       function drawChartTooltip(ctx, width, height, pad, target, options) {
+        const palette = chartPalette();
         const timestamp = target.time ? new Date(target.time) : null;
         const timeText = timestamp && !Number.isNaN(timestamp.getTime())
           ? timestamp.toLocaleTimeString([], {hour:"2-digit", minute:"2-digit", second:"2-digit"})
@@ -578,7 +609,7 @@ const i18n = {
         ctx.lineTo(target.x, height - pad.bottom);
         ctx.stroke();
         ctx.setLineDash([]);
-        ctx.fillStyle = "#020617";
+        ctx.fillStyle = palette.nodeBackground;
         ctx.strokeStyle = target.series.color;
         ctx.lineWidth = 2;
         ctx.beginPath();
@@ -593,8 +624,8 @@ const i18n = {
         if (x + tooltipW > width - 8) x = target.x - tooltipW - 12;
         if (y < 8) y = target.y + 12;
         if (y + tooltipH > height - 8) y = height - tooltipH - 8;
-        ctx.fillStyle = "rgba(2,6,23,.94)";
-        ctx.strokeStyle = "rgba(148,163,184,.42)";
+        ctx.fillStyle = palette.tooltipBackground;
+        ctx.strokeStyle = palette.tooltipBorder;
         ctx.lineWidth = 1;
         ctx.beginPath();
         if (ctx.roundRect) ctx.roundRect(x, y, tooltipW, tooltipH, 6);
@@ -605,7 +636,7 @@ const i18n = {
         ctx.font = "700 12px Inter, system-ui, sans-serif";
         ctx.fillText(lines[0], x + 9, y + 18);
         if (lines[1]) {
-          ctx.fillStyle = "#91a0b4";
+          ctx.fillStyle = palette.tooltipText;
           ctx.font = "11px Inter, system-ui, sans-serif";
           ctx.fillText(lines[1], x + 9, y + 35);
         }
@@ -619,16 +650,17 @@ const i18n = {
         const ctx = chart.ctx;
         const width = chart.width;
         const height = chart.height;
+        const palette = chartPalette();
         const pad = {left:46, right:14, top:14, bottom:28};
         const plotW = width - pad.left - pad.right;
         const plotH = height - pad.top - pad.bottom;
         ctx.clearRect(0, 0, width, height);
-        ctx.fillStyle = "#07101a";
+        ctx.fillStyle = palette.background;
         ctx.fillRect(0, 0, width, height);
         const values = [];
         history.forEach(point => series.forEach(item => { const value = finite(point[item.key]); if (value !== null) values.push(value); }));
         if (!values.length) {
-          ctx.fillStyle = "#91a0b4";
+          ctx.fillStyle = palette.axis;
           ctx.font = "13px Inter, system-ui, sans-serif";
           ctx.fillText(options.emptyText, pad.left, height / 2);
           return;
@@ -640,9 +672,9 @@ const i18n = {
         max = Math.ceil((max + margin) / options.step) * options.step;
         if (options.minValue !== undefined) min = Math.max(options.minValue, min);
         if (min === max) max = min + options.step;
-        ctx.strokeStyle = "rgba(148,163,184,.18)";
+        ctx.strokeStyle = palette.grid;
         ctx.lineWidth = 1;
-        ctx.fillStyle = "#91a0b4";
+        ctx.fillStyle = palette.axis;
         ctx.font = "11px Inter, system-ui, sans-serif";
         for (let i = 0; i <= 4; i += 1) {
           const y = pad.top + (plotH * i / 4);
@@ -678,7 +710,7 @@ const i18n = {
             ctx.fill();
           }
         });
-        ctx.fillStyle = "#91a0b4";
+        ctx.fillStyle = palette.axis;
         ctx.fillText(options.unit, width - pad.right - 28, height - 8);
         const hover = chartHover[canvasId];
         if (hover && points.length) {
