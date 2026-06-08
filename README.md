@@ -1,119 +1,127 @@
-# IQ-9075 RTSP AI Detection Flask Dashboard
+# EdgeVision RTSP Console
 
-This project runs the Qualcomm IQ-9075 RTSP AI detection GStreamer pipeline and a Flask dashboard in the same Python process.
+EdgeVision RTSP Console is a Flask-based edge AI operations console for Qualcomm IQ-9075 / QTI GStreamer pipelines. It provides live RTSP, local video, and camera preview; AI model switching; detection event storage; snapshot management; runtime health telemetry; and bilingual web controls.
 
-## Project Purpose
+The project is designed for target devices that include Qualcomm GStreamer AI plugins such as `qtimlvconverter`, `qtimltflite`, `qtimlpostprocess`, `qtimlmetaparser`, `qtimetamux`, and `qtivoverlay`.
 
-The dashboard keeps the original RTSP H.264 decode, Qualcomm AI inference, metadata muxing, and overlay display path, while adding an MJPEG stream for browser viewing.
+## Features
 
-The current implementation includes:
+- RTSP, local video file, and local camera input sources.
+- Qualcomm GStreamer AI inference pipelines managed from Flask.
+- Browser live preview through JPEG frames served by the backend.
+- Optional HDMI / Wayland display output.
+- Runtime model mode switching from the dashboard.
+- Supported modes: object detection, classification, pose detection, segmentation, mono depth, and parallel inference.
+- SQLite detection event storage with snapshot capture.
+- Event storage switch to disable all database writes and event snapshots.
+- Event and snapshot management pages with filtering, deletion, and cleanup APIs.
+- Config editor with validation, version backup, and rollback.
+- File manager for model, label, video, and config assets.
+- RTSP subnet scanning helper.
+- Hardware metrics API and dashboard charts.
+- Auto-restart controls for source and pipeline errors.
+- English and Traditional Chinese UI.
+- Optional admin token protection for management endpoints.
 
-- RTSP input through `rtspsrc`
-- H.264 depayload, parse, and hardware decode
-- Qualcomm AI detection with `qtimlvconverter`, `qtimltflite`, and `qtimlpostprocess`
-- Detection metadata merge with `qtimetamux`
-- Bounding box overlay with `qtivoverlay`
-- Optional HDMI/Wayland output with `waylandsink`
-- Browser live view from `jpegenc ! appsink`
-- Detection metadata parsing with `qtimlmetaparser module=json`
-- Metadata debug state exposed through `/status`
-- SQLite event storage with snapshot capture and event cleanup APIs
-- Online config validation, config version backups, and rollback
-- Local file management for models, labels, videos, and config assets
+## Architecture
 
-SQLite storage, event tables, and snapshots are implemented through `db.py`, `/api/events*`, and the configured `snapshot_dir`.
+The application runs Flask and the GStreamer worker in the same Python process.
 
-## System Architecture
+```text
+Browser UI
+  -> Flask routes and APIs in app.py
+  -> Shared GstWorker instance in gst_worker.py
+  -> GStreamer pipeline and GLib main loop
+  -> SQLite event storage in db.py
+  -> Runtime config handled by config_manager.py
+```
 
-`app.py` creates the Flask application and owns one shared `GstWorker` instance. Flask routes start and stop the pipeline, expose the latest JPEG frame, manage runtime configuration, manage local model/video files, and expose event management APIs. The GStreamer pipeline runs in a background thread with its own `GLib.MainLoop`.
+Main files:
 
-`gst_worker.py` owns:
+| File | Purpose |
+| --- | --- |
+| `app.py` | Flask app, API routes, config management, file management, event APIs, and page rendering. |
+| `gst_worker.py` | GStreamer pipeline construction, worker thread, frame callbacks, metadata parsing, event insertion, snapshots, and auto-restart state. |
+| `config_manager.py` | Config defaults, normalization, validation, source changes, model mode changes, and runtime setting helpers. |
+| `db.py` | SQLite schema, event insert/query/delete helpers, indexes, and schema metadata. |
+| `rtsp_scanner.py` | Lightweight RTSP subnet scan helper. |
+| `templates/` | Flask HTML templates. |
+| `static/` | CSS, JavaScript, uploads, and snapshots. |
 
-- `pipeline`
-- `loop`
-- worker `thread`
-- bus message callback
-- video appsink `new-sample` callback
-- metadata appsink `new-sample` callback
-- shared `latest_jpeg` buffer
-- latest raw/JSON metadata state
-- event and snapshot counters
-- auto-restart state
-- `threading.Lock` protection for JPEG frame access
+## Supported Modes
 
-`db.py` owns the SQLite event schema, lightweight schema metadata, and query indexes used by the dashboard event views.
+Configured modes live under `modes` in `config.json`.
 
-## GStreamer Pipeline Concept
+| Mode | ID | Notes |
+| --- | --- | --- |
+| Object Detection | `OBJECT_DETECTION` | Uses metadata parsing and can store detection events. |
+| Classification | `CLASSIFICATION` | Classifies scenes; metadata event parsing is disabled by default. |
+| Pose Detection | `POSE_DETECTION` | HRNet pose overlay mode. |
+| Segmentation | `SEGMENTATION` | Semantic segmentation overlay mode. |
+| Mono Depth | `MONO_DEPTH` | MiDaS mono depth visualization. |
+| Parallel Inference | `PARALLEL` | Runs object detection, classification, segmentation, and mono depth side by side. |
 
-The base video path is:
+Parallel inference is compute-heavy. On IQ-9075-class hardware it may keep the accelerator and CPU busy even when the web preview FPS is throttled.
+
+## Pipeline Overview
+
+The standard RTSP object detection path is:
 
 ```text
 rtspsrc
   -> rtph264depay
-  -> capsfilter video/x-h264,colorimetry=bt709
   -> h264parse
   -> v4l2h264dec
-  -> capsfilter video/x-raw,format=NV12
+  -> video/x-raw,format=NV12
   -> tee
-```
-
-The display and metadata merge path is:
-
-```text
-tee
-  -> queue_0
-  -> qtimetamux
-  -> metadata_tee
-  -> queue_overlay
-  -> qtivoverlay
-  -> display_tee
 ```
 
 The AI branch is:
 
 ```text
 tee
-  -> queue_2
   -> qtimlvconverter
-  -> queue_3
   -> qtimltflite
-  -> queue_4
   -> qtimlpostprocess
-  -> capsfilter text/x-raw
-  -> queue_5
+  -> text/x-raw
   -> qtimetamux
 ```
 
-The metadata parser branch starts after `qtimetamux` and before `qtivoverlay`:
+The metadata branch is:
 
 ```text
-metadata_tee
-  -> queue_metadata
+qtimetamux
   -> qtimlmetaparser module=json
-  -> metadata_appsink
+  -> appsink name=metadata_appsink
 ```
 
-The `display_tee` output branches are:
+The browser preview branch is:
 
 ```text
-display_tee
-  -> queue_display
-  -> waylandsink
-```
-
-```text
-display_tee
-  -> queue_flask
+display output
+  -> qtivoverlay / qtivtransform
   -> videoconvert
   -> jpegenc
-  -> appsink
+  -> appsink name=video_appsink
+  -> /latest_frame.jpg
 ```
 
-The video `appsink` receives JPEG bytes after `qtivoverlay`, so the Flask stream shows the detection boxes already drawn on the frame. The metadata `appsink` receives JSON text from `qtimlmetaparser` and stores the latest raw payload and parsed JSON in worker state.
+When overlays are available, the browser preview receives the processed frame after the overlay stage.
 
-## Installation
+## Requirements
 
-On the IQ-9075 target, install the system packages first. PyGObject / GI and the Qualcomm GStreamer plugins should come from apt packages on the target image, not from a generic Python wheel.
+This project is intended to run on a Qualcomm IQ-9075 target image with QTI GStreamer plugins installed.
+
+Python dependencies:
+
+```text
+Flask
+PyGObject
+```
+
+System-level dependencies should come from the target image packages where possible. Do not rely on generic PyGObject wheels for the target runtime.
+
+Install the common runtime packages:
 
 ```bash
 sudo apt update
@@ -134,36 +142,13 @@ sudo apt install -y \
   nmap iproute2 curl
 ```
 
-Optional tools for local database inspection and PyGObject source builds:
+Optional tools:
 
 ```bash
 sudo apt install -y sqlite3 build-essential pkg-config libcairo2-dev libgirepository1.0-dev
 ```
 
-Install Python dependencies. If `PyGObject` is already provided by apt and pip cannot build it, install only Flask or use a virtual environment created with `--system-site-packages`.
-
-```bash
-python3 -m pip install -r requirements.txt
-```
-
-The QTI packages above provide the project-specific GStreamer elements:
-
-| Element | Apt package |
-| --- | --- |
-| `rtspsrc`, `v4l2h264dec`, `jpegenc`, `qtdemux` | `gstreamer1.0-plugins-qcom-good` |
-| `h264parse`, `waylandsink` | `gstreamer1.0-plugins-qcom-bad` |
-| `appsink`, `videoconvert` support | `gstreamer1.0-plugins-base` |
-| `qtimlvconverter` | `gstreamer1.0-plugins-qcom-mlvconverter` |
-| `qtimltflite` | `gstreamer1.0-plugins-qcom-mltflite` |
-| `qtimlpostprocess` | `gstreamer1.0-plugins-qcom-mlpostprocess` |
-| `qtimlmetaparser` | `gstreamer1.0-plugins-qcom-mlmetaparser` |
-| `qtimetamux` | `gstreamer1.0-plugins-qcom-metamux` |
-| `qtivoverlay` | `gstreamer1.0-plugins-qcom-voverlay` |
-| `qtivcomposer` | `gstreamer1.0-plugins-qcom-vcomposer` |
-| `qtivtransform` | `gstreamer1.0-plugins-qcom-vtransform` |
-| `qtiqmmfsrc` | `gstreamer1.0-plugins-qcom-qmmfsrc` |
-
-Verify the required plugins after installation:
+Verify important GStreamer elements:
 
 ```bash
 gst-inspect-1.0 rtspsrc rtph264depay qtdemux h264parse v4l2h264dec
@@ -172,31 +157,32 @@ gst-inspect-1.0 qtimetamux qtimlmetaparser qtivoverlay qtivcomposer qtivtransfor
 gst-inspect-1.0 appsink jpegenc videoconvert waylandsink qtiqmmfsrc
 ```
 
-Edit `config.json` for your camera and model paths:
+## Quick Start
 
-```json
-{
-  "rtsp_url": "rtsp://192.168.7.161/ch01/1",
-  "model_path": "/etc/models/yolox_quantized.tflite",
-  "label_path": "/etc/labels/yolox.json",
-  "detection_module": "yolov8",
-  "confidence_threshold": 75.0,
-  "enable_wayland_display": true,
-  "enable_flask_stream": true,
-  "flask_debug": false,
-  "admin_api_token": "",
-  "flask_host": "0.0.0.0",
-  "flask_port": 5000
-}
+Clone the repository:
+
+```bash
+git clone git@github.com:jonas7414/edgevision-rtsp-console.git
+cd edgevision-rtsp-console
 ```
 
-`flask_debug` should stay `false` for deployment, especially when `flask_host` is `0.0.0.0`.
+Create a virtual environment. On the target, `--system-site-packages` is useful when PyGObject is installed by apt:
 
-`admin_api_token` is optional. When it is non-empty, management endpoints such as config apply/rollback, file upload/download/delete, source changes, RTSP scan, event deletion, and process restart require the token through `X-Admin-Token`, `admin_api_token` form data, query string, or JSON payload. Leave it empty only on trusted local networks.
+```bash
+python3 -m venv .venv --system-site-packages
+. .venv/bin/activate
+python3 -m pip install -r requirements.txt
+```
 
-## Run
+Create or edit `config.json`:
 
-From this directory:
+```bash
+cp config.template.json config.json
+```
+
+Set the source, active mode, model paths, and label paths in `config.json`.
+
+Start the server:
 
 ```bash
 python3 app.py
@@ -205,340 +191,292 @@ python3 app.py
 Open the dashboard:
 
 ```text
-http://<IQ9075_IP>:5000
+http://<DEVICE_IP>:5000
 ```
 
-Use the Start Pipeline and Stop Pipeline buttons to control the GStreamer worker. The dashboard refreshes pipeline status once per second while the live view continues to use `/video_feed`.
+## Configuration
 
-## Pipeline Status
+The runtime configuration is stored in `config.json`. The app normalizes older config formats, but the current format uses a top-level `source`, `active_mode`, `modes`, event settings, Flask settings, preview settings, and auto-restart settings.
 
-Check the current worker and pipeline state with:
-
-```bash
-curl http://<IQ9075_IP>:5000/status
-```
-
-Example response:
+Minimal example:
 
 ```json
 {
-  "running": true,
-  "pipeline_state": "PLAYING",
-  "frame_count": 123,
-  "latest_frame_size": 45678,
-  "last_frame_time": "2026-05-25T12:34:56.789012+00:00",
-  "last_error_message": null,
-  "metadata_count": 10,
-  "last_metadata_time": "2026-05-25T12:34:56.789012+00:00",
-  "latest_metadata_raw": "{...}",
-  "latest_metadata_json": {},
-  "last_detection_summary": "1 detections: person 0.91",
-  "metadata_parse_error": null
+  "active_mode": "OBJECT_DETECTION",
+  "source": {
+    "type": "rtsp",
+    "rtsp_url": "rtsp://192.168.7.161/ch01/1",
+    "rtsp_latency": 100,
+    "rtsp_protocol": "tcp",
+    "video_path": "",
+    "video_loop": true,
+    "camera_id": 0,
+    "camera_width": 1280,
+    "camera_height": 720,
+    "camera_framerate": "30/1"
+  },
+  "enable_wayland_display": true,
+  "enable_flask_stream": true,
+  "enable_event_db": true,
+  "enable_snapshot": true,
+  "db_path": "events.db",
+  "snapshot_dir": "static/snapshots",
+  "event_cooldown_seconds": 2.0,
+  "snapshot_interval_seconds": 10.0,
+  "max_events_per_metadata": 20,
+  "flask_host": "0.0.0.0",
+  "flask_port": 5000,
+  "flask_debug": false,
+  "admin_api_token": ""
 }
 ```
 
-`latest_metadata_raw` is truncated to 2000 characters in `/status` to keep polling lightweight. The raw payload may include a trailing NUL from `qtimlmetaparser`; parsing strips trailing NUL and whitespace before `json.loads()`. `latest_metadata_json` is converted to JSON-safe values before Flask serializes it.
+Important fields:
 
-`frame_count`, `latest_frame_size`, and `last_frame_time` are updated by the video `appsink` `new-sample` callback after each JPEG frame. The worker logs one line every 100 JPEG frames:
+| Field | Description |
+| --- | --- |
+| `active_mode` | Current inference mode ID. |
+| `source.type` | One of `rtsp`, `video`, or `camera`. |
+| `source.rtsp_url` | RTSP stream URL used when `source.type` is `rtsp`. |
+| `source.rtsp_protocol` | RTSP transport, usually `tcp` or `udp`. |
+| `source.video_path` | Local video path used when `source.type` is `video`. |
+| `enable_wayland_display` | Enables local display output through `waylandsink` where supported. |
+| `enable_flask_stream` | Enables the browser preview branch. |
+| `enable_event_db` | Enables SQLite event writes. When false, event database reads return empty results and the worker does not write events or event snapshots. |
+| `enable_snapshot` | Enables snapshot capture when events are inserted. |
+| `snapshot_interval_seconds` | Minimum interval between snapshots for the same class or mode. |
+| `preview_fps` | Browser preview throttle settings for video, RTSP, and heavy modes. |
+| `auto_restart` | Restart behavior after source or pipeline errors. |
+| `admin_api_token` | Optional token required by management endpoints when non-empty. |
 
-```text
-Got JPEG frame count=100 size=45678
-```
+Keep `flask_debug` set to `false` for deployment, especially when binding to `0.0.0.0`.
 
-`metadata_count`, `last_metadata_time`, `latest_metadata_raw`, `latest_metadata_json`, `last_detection_summary`, and `metadata_parse_error` are updated by the metadata `appsink` callback. The worker logs one line every 100 metadata buffers:
+## Dashboard Pages
 
-```text
-Got metadata count=100 size=1234
-```
+| Page | Path | Purpose |
+| --- | --- | --- |
+| Dashboard | `/` | Live view, start/stop controls, source controls, mode controls, runtime state, events summary, hardware metrics, and debug panel. |
+| Model Config | `/model-settings` | Config editor, validation, config versions, rollback, file manager, and snapshot settings. |
+| Events | `/events` | Event table, filters, event storage switch, snapshot preview, deletion, and cleanup. |
+| Models compatibility | `/models` | Compatibility route for model management. |
 
-## MJPEG Stream
+The UI supports English and Traditional Chinese. Language selection is stored in browser local storage and is shared across pages.
 
-The browser view uses:
+## Runtime Controls
 
-```text
-http://<IQ9075_IP>:5000/video_feed
-```
-
-You can also test it directly with:
-
-```bash
-curl -I http://<IQ9075_IP>:5000/video_feed
-```
-
-Expected content type:
-
-```text
-multipart/x-mixed-replace; boundary=frame
-```
-
-## Debug Flow
-
-Confirm Flask is listening:
+Start the pipeline:
 
 ```bash
-curl -i http://<IQ9075_IP>:5000/status
+curl -X POST http://<DEVICE_IP>:5000/start
 ```
 
-A healthy Flask process returns `HTTP/1.1 200 OK` and a JSON body. If this fails, check that `python3 app.py` is still running and that `flask_host` / `flask_port` in `config.json` match the address you are testing.
-
-Confirm the MJPEG endpoint header:
+Stop the pipeline:
 
 ```bash
-curl -I http://<IQ9075_IP>:5000/video_feed
+curl -X POST http://<DEVICE_IP>:5000/stop
 ```
 
-Expected content type:
-
-```text
-Content-Type: multipart/x-mixed-replace; boundary=frame
-```
-
-Confirm `appsink` is receiving JPEG frames:
+Switch mode:
 
 ```bash
-curl http://<IQ9075_IP>:5000/status
+curl -X POST http://<DEVICE_IP>:5000/modes/switch \
+  -H "Content-Type: application/json" \
+  -d '{"mode_id":"OBJECT_DETECTION"}'
 ```
 
-`frame_count` should increase, `latest_frame_size` should be greater than 0, and `last_frame_time` should update. The Flask log should also print `Got JPEG frame count=xxx size=xxx` every 100 frames.
-
-If `waylandsink` has video but Flask has no video, the issue is likely on the `display_tee -> queue_flask -> videoconvert -> jpegenc -> appsink` branch. Check `videoconvert` / `jpegenc` caps negotiation with GStreamer debug logging.
-
-## Debug Commands
-
-Verify that required GStreamer plugins exist:
+Change source:
 
 ```bash
-gst-inspect-1.0 rtspsrc
-gst-inspect-1.0 v4l2h264dec
-gst-inspect-1.0 qtimlvconverter
-gst-inspect-1.0 qtimltflite
-gst-inspect-1.0 qtimlpostprocess
-gst-inspect-1.0 qtimetamux
-gst-inspect-1.0 qtimlmetaparser
-gst-inspect-1.0 qtivoverlay
-gst-inspect-1.0 appsink
-gst-inspect-1.0 jpegenc
+curl -X POST http://<DEVICE_IP>:5000/source \
+  -H "Content-Type: application/json" \
+  -d '{"source_type":"rtsp","rtsp_url":"rtsp://192.168.7.161/ch01/1","rtsp_protocol":"tcp","rtsp_latency":100}'
 ```
 
-Run Flask with GStreamer debug logging:
+Disable event storage:
 
 ```bash
-GST_DEBUG=2 python3 app.py
+curl -X POST http://<DEVICE_IP>:5000/settings/events \
+  -H "Content-Type: application/json" \
+  -d '{"enable_event_db":false}'
 ```
 
-Increase logging for a specific element if needed:
+When `admin_api_token` is configured, protected endpoints accept the token through `X-Admin-Token`, JSON body, form data, or query string.
+
+Example:
 
 ```bash
-GST_DEBUG=qtimltflite:4,qtimlpostprocess:4,qtimetamux:4,qtivoverlay:4 python3 app.py
+curl -X POST http://<DEVICE_IP>:5000/stop \
+  -H "X-Admin-Token: <TOKEN>"
 ```
 
-Version 2 metadata debug logging:
+## APIs
 
-```bash
-GST_DEBUG=*:2,qtimlpostprocess:4,qtimetamux:4,qtimlmetaparser:4,qtivoverlay:4 python3 app.py
-```
+| Endpoint | Method | Description |
+| --- | --- | --- |
+| `/status` | GET | Current pipeline state, frame counters, metadata state, source config, active mode, errors, and event/snapshot settings. |
+| `/latest_frame.jpg` | GET | Latest JPEG frame for browser preview. Returns `204` when no frame is available. |
+| `/video_feed` | GET | MJPEG-style streaming endpoint. |
+| `/api/system/hardware-metrics` | GET | Hardware temperature, CPU frequency, and memory metrics collected from system files. |
+| `/api/modes` | GET | Active mode and configured modes. |
+| `/api/models` | GET | Compatibility endpoint for model data. |
+| `/api/source/config` | GET | Current source and available uploaded videos. |
+| `/api/rtsp/scan` | GET/POST | Scan a subnet for RTSP candidates. |
+| `/api/config/current` | GET | Current config text and summary. |
+| `/api/config/validate` | POST | Validate config JSON without applying it. |
+| `/api/config/apply` | POST | Validate, backup, apply, and reload config. |
+| `/api/config/versions` | GET | List config backups. |
+| `/api/config/versions/<id>` | GET | Read a config backup. |
+| `/api/config/versions/rollback` | POST | Restore a config backup. |
+| `/api/events` | GET | Recent detection events. |
+| `/api/events/manage` | GET | Filtered event management data and snapshot storage stats. |
+| `/api/events/delete` | POST/DELETE | Delete selected events, optionally deleting snapshots. |
+| `/api/events/cleanup` | POST | Delete old events and snapshots. |
+| `/api/events/clear` | POST/DELETE | Clear all events. |
+| `/api/files` | GET | List files under allowed roots. |
+| `/api/files/upload` | POST | Upload a file to an allowed root. |
+| `/api/files/download` | POST | Download a remote file into an allowed root. |
+| `/api/files/delete` | POST/DELETE | Delete a file from an allowed root. |
+| `/admin/restart` | POST | Restart the Flask process. |
 
-## Common Troubleshooting
+## Events and Snapshots
 
-If the dashboard opens but no video appears, confirm the pipeline is running and that the RTSP URL in `config.json` is reachable from the IQ-9075 device.
-
-If the app fails while creating an element, run the matching `gst-inspect-1.0` command. Missing Qualcomm elements usually mean the target image does not include the required multimedia or AI plugin package.
-
-If Wayland output does not appear on HDMI, confirm Weston is running and the environment matches the target image. The worker defaults to:
-
-```bash
-XDG_RUNTIME_DIR=/dev/socket/weston
-WAYLAND_DISPLAY=wayland-1
-```
-
-If Flask debug mode starts two pipelines, confirm `app.py` still uses:
-
-```python
-use_reloader=False
-```
-
-If `/video_feed` connects but never shows frames, confirm `enable_flask_stream` is `true` and that `jpegenc ! appsink` is linked after `qtivoverlay`. Also check `/status`: if `frame_count` stays at 0 while `waylandsink` shows video, focus on `videoconvert` / `jpegenc` caps negotiation in the Flask branch.
-
-If `frame_count` increases but `metadata_count` stays at 0, likely causes include:
-
-- `qtimlpostprocess` is not producing detection results
-- `confidence_threshold` is too high
-- `qtimlmetaparser` is inserted at the wrong metadata location for the target image
-- `qtimlmetaparser module=json` does not support the current metadata format
-- The AI branch is not successfully running inference
-- The model, labels, or `detection_module` setting does not match
-
-Check metadata state directly:
-
-```bash
-curl http://<IQ9075_IP>:5000/status
-```
-
-Look for `metadata_count`, `last_metadata_time`, `latest_metadata_raw`, `latest_metadata_json`, `last_detection_summary`, and `metadata_parse_error`.
-
-## Version 4 Model Profile Switching
-
-Version 4 supports switching a complete model profile from the dashboard. A profile contains:
-
-- `display_name`
-- `model_path`
-- `label_path`
-- `detection_module`
-- `confidence_threshold`
-- `description`
-
-Example configuration:
+Object detection metadata is parsed from `qtimlmetaparser module=json`. The worker supports common metadata shapes such as:
 
 ```json
 {
-  "active_model": "yolox",
-  "models": {
-    "yolox": {
-      "display_name": "YOLOX Quantized",
-      "model_path": "/etc/models/yolox_quantized.tflite",
-      "label_path": "/etc/labels/yolox.json",
-      "detection_module": "yolov8",
-      "confidence_threshold": 75.0,
-      "description": "Default Qualcomm sample object detection model"
+  "objects": [
+    {
+      "label": "person",
+      "confidence": 0.91,
+      "bbox": {"x": 120, "y": 80, "width": 300, "height": 500}
     }
-  }
+  ]
 }
 ```
 
-To add a model, add a new entry under `models` with a unique model id, then choose it from the dashboard Model Profile section.
+Qualcomm-style metadata with `object_detection` and `rectangle` fields is also supported.
 
-Model switching intentionally restarts the pipeline instead of hot swapping. The safe flow is:
+Event pressure is controlled by:
+
+- `event_cooldown_seconds`: limits duplicate event inserts for the same class.
+- `max_events_per_metadata`: limits how many detections one metadata buffer can insert.
+- `snapshot_interval_seconds`: limits snapshot frequency.
+- Per-mode `enable_snapshot`: disables snapshots for selected modes.
+- Top-level `enable_event_db`: disables all event database writes and event snapshot creation.
+
+When event storage is disabled, the app keeps running normally but event APIs return empty event lists and the worker skips SQLite inserts.
+
+## Troubleshooting
+
+### No browser preview
+
+Check status:
+
+```bash
+curl http://<DEVICE_IP>:5000/status
+```
+
+Look at:
+
+- `running`
+- `pipeline_state`
+- `frame_count`
+- `latest_frame_size`
+- `last_error_message`
+- `last_bus_message`
+- `preview_fps`
+
+If `/latest_frame.jpg` returns `204`, the Flask preview branch has not produced a frame yet.
+
+### GStreamer `qtdemux0 Internal data stream error` or `not-linked`
+
+This usually means the local video file branch failed to link or decode. Confirm the video file exists and can be discovered:
+
+```bash
+gst-discoverer-1.0 <video-file>
+```
+
+Also verify that the file contains a supported video stream and that the pipeline mode supports local video for the selected model.
+
+### Metadata is received but no events are stored
+
+Check:
+
+- `enable_event_db` is true.
+- Active mode supports metadata events.
+- `metadata_count` is increasing.
+- `metadata_parse_error` is empty.
+- The metadata JSON contains supported detection keys.
+- `event_cooldown_seconds` is not suppressing duplicates.
+- `max_events_per_metadata` is not too low.
+
+### Snapshots do not appear
+
+Check:
+
+- `enable_event_db` is true.
+- `enable_snapshot` is true.
+- Active mode `enable_snapshot` is true.
+- `snapshot_dir` exists and is writable.
+- `snapshot_interval_seconds` is not suppressing new snapshots.
+- The event row has a `snapshot_path`.
+
+### CPU usage is high
+
+Parallel inference runs several AI branches at once and can keep compute resources busy. Lowering web preview FPS reduces browser and JPEG work, but it does not reduce the AI pipeline workload. Switch to a single mode if you need lower compute load.
+
+### Wayland display does not show output
+
+Check:
+
+- `enable_wayland_display` is true.
+- The target session has a valid Wayland display.
+- `WAYLAND_DISPLAY` is correct for the target image.
+- The selected source and mode are compatible with the local display branch.
+
+### Missing GStreamer elements
+
+Run:
+
+```bash
+gst-inspect-1.0 <element-name>
+```
+
+Missing Qualcomm elements usually mean the target image does not include the required QTI multimedia or AI plugin package.
+
+## Development Checks
+
+Python syntax check:
+
+```bash
+python3 -m py_compile app.py gst_worker.py config_manager.py db.py rtsp_scanner.py
+```
+
+JavaScript syntax checks:
+
+```bash
+node --check static/js/dashboard.js
+node --check static/js/events.js
+node --check static/js/model_settings.js
+```
+
+Run locally on the target:
+
+```bash
+python3 app.py
+```
+
+## Security Notes
+
+- Set `admin_api_token` when exposing the dashboard outside a trusted local network.
+- Keep `flask_debug` disabled for deployment.
+- Uploaded and downloaded files are constrained to allowed project roots, but operators should still avoid untrusted model, label, config, and video files.
+- Event snapshots may contain sensitive camera imagery. Review retention and cleanup policies before production use.
+
+## Repository
+
+GitHub:
 
 ```text
-stop GStreamer pipeline -> update active_model -> reload config -> start GStreamer pipeline
+https://github.com/jonas7414/edgevision-rtsp-console
 ```
-
-The switch route validates `model_path`, `label_path`, `detection_module`, and `confidence_threshold` before saving the new active model. If a path does not exist, the dashboard keeps the current model and shows the error in Model Switch Error.
-
-Check the active model through the APIs:
-
-```bash
-curl http://<IQ9075_IP>:5000/status
-curl http://<IQ9075_IP>:5000/api/models
-```
-
-Switch a model with curl:
-
-```bash
-curl -X POST -H 'Content-Type: application/json' \
-  -d '{"model_id":"yolox"}' \
-  http://<IQ9075_IP>:5000/models/switch
-```
-
-Common model switching issues:
-
-- `model_path` does not exist on the target
-- `label_path` does not exist on the target
-- `detection_module` does not match the model output
-- The pipeline fails to reach PLAYING after restart
-- The metadata parser emits JSON, but the event parser does not yet support the new model schema
-
-## Version 3 Detection Events
-
-Version 3 stores parsed detection metadata as SQLite events and can save the current MJPEG frame as a snapshot when an event is inserted.
-
-Set `enable_event_db` to `false` from `config.json` or the dashboard Event Storage setting to disable event persistence. When disabled, the worker does not write detection events to SQLite and does not create event snapshots; event APIs return empty results without reading the database.
-
-The event database defaults to:
-
-```text
-events.db
-```
-
-Snapshots default to:
-
-```text
-static/snapshots
-```
-
-The database schema is:
-
-```sql
-CREATE TABLE IF NOT EXISTS detection_events (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    timestamp TEXT NOT NULL,
-    mode_id TEXT,
-    class_name TEXT,
-    confidence REAL,
-    x INTEGER,
-    y INTEGER,
-    width INTEGER,
-    height INTEGER,
-    snapshot_path TEXT,
-    raw_metadata TEXT,
-    created_at TEXT NOT NULL
-);
-```
-
-The worker parses common metadata shapes before writing events:
-
-```json
-{"objects":[{"label":"person","confidence":0.91,"bbox":{"x":120,"y":80,"width":300,"height":500}}]}
-```
-
-```json
-{"detections":[{"class_name":"person","score":0.91,"box":[120,80,300,500]}]}
-```
-
-```json
-[{"label":"person","confidence":0.91,"x":120,"y":80,"width":300,"height":500}]
-```
-
-The Qualcomm JSON observed on target is also supported:
-
-```json
-{"object_detection":[{"label":"keyboard","confidence":89.58,"rectangle":{"x":0.41,"y":0.61,"width":0.43,"height":0.18}}]}
-```
-
-Normalized rectangle values are converted to pixel coordinates when the latest JPEG dimensions can be read. If dimensions are unavailable, normalized values are converted to integer percentages.
-
-Duplicate event pressure is reduced with `event_cooldown_seconds`: the same class is written at most once per cooldown window. `max_events_per_metadata` caps how many detections one metadata payload can insert.
-
-Check recent events through the API:
-
-```bash
-curl http://<IQ9075_IP>:5000/api/events
-curl http://<IQ9075_IP>:5000/api/events?limit=10
-curl http://<IQ9075_IP>:5000/status
-```
-
-Inspect the SQLite database directly:
-
-```bash
-sqlite3 events.db
-.tables
-SELECT * FROM detection_events ORDER BY id DESC LIMIT 10;
-```
-
-If `metadata_count` increases but `event_count` does not, likely causes include:
-
-- The metadata JSON format is not yet supported by the event parser
-- No `objects`, `detections`, `object_detection`, `results`, or list-shaped detections are present
-- Event cooldown filtered repeated detections
-- `max_events_per_metadata` limited inserts
-- SQLite insert failed
-- Snapshot write path lacks permission
-
-If snapshots do not display:
-
-- Confirm `static/snapshots` exists
-- Confirm file permissions allow Flask to read the JPEG files
-- Confirm `snapshot_path` starts with `static/snapshots/`
-- Open `http://<IQ9075_IP>:5000/<snapshot_path>` directly
-
-## Not Implemented Yet
-
-- Model upload
-- Automatic model directory scanning
-- Hot swap without pipeline restart
-- Per-model metadata parser selection
-- More precise Qualcomm metadata schema handling
-- ROI intrusion detection
-- Event filtering UI
-- Settings UI
-- systemd service
