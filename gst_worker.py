@@ -263,6 +263,7 @@ class GstWorker:
                 "source": self.source,
                 "effective_rtsp_protocol": self.effective_rtsp_protocol,
                 "preview_fps_config": self.config.get("preview_fps", {}),
+                "enable_event_db": self.enable_event_db,
                 "enable_wayland_display": self.config.get("enable_wayland_display", True),
                 "enable_snapshot": self.enable_snapshot,
                 "active_mode_snapshot_enabled": self._active_mode_snapshot_enabled(),
@@ -547,6 +548,29 @@ class GstWorker:
             return "3/1"
         return "8/1"
 
+    def _preview_sleep_time_us(self):
+        preview_config = self.config.get("preview_fps", {}) or {}
+        mode_id = self.active_profile.get("mode_id")
+        heavy_mode = mode_id in ("POSE_DETECTION", "SEGMENTATION", "MONO_DEPTH", "PARALLEL")
+        if heavy_mode:
+            value = preview_config.get("heavy", 5)
+        elif self.source.get("type") == "video":
+            value = preview_config.get("video", 20)
+        else:
+            value = preview_config.get("rtsp", 12)
+        try:
+            fps = max(1.0, float(value))
+        except (TypeError, ValueError):
+            fps = 5.0 if heavy_mode else 12.0
+        return max(0, int(round(1000000.0 / fps)))
+
+    def _flask_preview_launch(self):
+        return (
+            "qtivtransform ! video/x-raw,format=BGRA ! videoconvert ! video/x-raw,format=BGR ! "
+            f"identity sleep-time={self._preview_sleep_time_us()} signal-handoffs=false ! "
+            "jpegenc ! appsink name=appsink emit-signals=true sync=false max-buffers=1 drop=true"
+        )
+
     def _display_launch(self):
         branches = ["tee name=displaytee"]
         if self.config.get("enable_wayland_display", True):
@@ -562,7 +586,7 @@ class GstWorker:
         if self.config.get("enable_flask_stream", True) and self.active_profile.get("mode_id") not in ("POSE_DETECTION", "SEGMENTATION", "MONO_DEPTH", "PARALLEL"):
             branches.append(
                 "displaytee. ! queue leaky=downstream max-size-buffers=2 max-size-bytes=0 max-size-time=0 ! "
-                "qtivtransform ! video/x-raw,format=BGRA ! videoconvert ! video/x-raw,format=BGR ! jpegenc ! appsink name=appsink emit-signals=true sync=false max-buffers=1 drop=true"
+                + self._flask_preview_launch()
             )
         return " ".join(branches)
 
@@ -582,7 +606,7 @@ class GstWorker:
         if self.config.get("enable_flask_stream", True):
             branches.append(
                 "displaytee. ! queue leaky=downstream max-size-buffers=1 max-size-bytes=0 max-size-time=0 ! "
-                "qtivtransform ! video/x-raw,format=BGRA ! videoconvert ! video/x-raw,format=BGR ! jpegenc ! appsink name=appsink emit-signals=true sync=false max-buffers=1 drop=true"
+                + self._flask_preview_launch()
             )
         return " ".join(branches)
 
@@ -603,8 +627,7 @@ class GstWorker:
             return ""
         return (
             "split. ! queue leaky=downstream max-size-buffers=1 max-size-bytes=0 max-size-time=0 ! "
-            "qtivtransform ! video/x-raw,format=BGRA ! videoconvert ! video/x-raw,format=BGR ! jpegenc ! "
-            "appsink name=appsink emit-signals=true sync=false max-buffers=1 drop=true"
+            + self._flask_preview_launch()
         )
 
     def _detection_launch(self, source):
@@ -904,6 +927,8 @@ class GstWorker:
         return self.maybe_insert_detection_event(event, raw_metadata)
 
     def maybe_insert_detection_event(self, event, raw_metadata):
+        if not self.enable_event_db:
+            return False
         class_name = event.get("class_name") or "unknown"
         now = time.time()
         with self._state_lock:
@@ -912,13 +937,6 @@ class GstWorker:
                 return False
             self.last_event_by_class[class_name] = now
         snapshot_path = self.save_snapshot(event)
-        if not self.enable_event_db:
-            with self._state_lock:
-                self.event_count += 1
-                self.last_event_time = datetime.now(timezone.utc).isoformat()
-                self.last_event_class = class_name
-                self.last_event_snapshot = snapshot_path
-            return True
         try:
             insert_detection_event(
                 class_name=class_name,

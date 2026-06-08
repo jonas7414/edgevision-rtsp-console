@@ -148,6 +148,8 @@ TOP_LEVEL_DEFAULTS = {
     "max_events_per_metadata": 20,
     "flask_host": "0.0.0.0",
     "flask_port": 5000,
+    "flask_debug": False,
+    "admin_api_token": "",
     "upload_dir": "static/uploads/videos",
     "rtsp_scan_subnet": "",
     "preview_fps": PREVIEW_FPS_DEFAULT,
@@ -188,6 +190,7 @@ def normalize_config(config):
         normalized.setdefault(key, copy.deepcopy(value))
 
     normalized["active_mode"] = _normalize_mode_id(normalized.get("active_mode") or normalized.get("active_model"))
+    normalized["enable_event_db"] = _normalize_bool(normalized.get("enable_event_db"), True)
     normalized["enable_snapshot"] = _normalize_bool(normalized.get("enable_snapshot"), True)
     normalized["snapshot_interval_seconds"] = _normalize_nonnegative_float(
         normalized.get("snapshot_interval_seconds"),
@@ -397,6 +400,13 @@ def set_auto_restart(config, enabled=None, max_attempts=None, initial_delay_seco
     if max_delay_seconds not in (None, ""):
         current["max_delay_seconds"] = max_delay_seconds
     normalized["auto_restart"] = _normalize_auto_restart(current)
+    return normalized
+
+
+def set_event_storage(config, enabled=None):
+    normalized = normalize_config(config)
+    if enabled is not None:
+        normalized["enable_event_db"] = _normalize_bool(enabled, True)
     return normalized
 
 

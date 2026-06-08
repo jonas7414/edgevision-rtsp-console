@@ -22,6 +22,15 @@ CREATE TABLE IF NOT EXISTS detection_events (
 );
 """
 
+SCHEMA_VERSION = 1
+
+INDEXES = (
+    "CREATE INDEX IF NOT EXISTS idx_detection_events_created_at ON detection_events(created_at)",
+    "CREATE INDEX IF NOT EXISTS idx_detection_events_mode_created_at ON detection_events(mode_id, created_at)",
+    "CREATE INDEX IF NOT EXISTS idx_detection_events_class_created_at ON detection_events(class_name, created_at)",
+    "CREATE INDEX IF NOT EXISTS idx_detection_events_snapshot_path ON detection_events(snapshot_path)",
+)
+
 
 def _connect(db_path):
     path = Path(db_path)
@@ -42,6 +51,24 @@ def init_db(db_path="events.db"):
         columns = {row["name"] for row in conn.execute("PRAGMA table_info(detection_events)").fetchall()}
         if "mode_id" not in columns:
             conn.execute("ALTER TABLE detection_events ADD COLUMN mode_id TEXT")
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS schema_metadata (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            )
+            """
+        )
+        for statement in INDEXES:
+            conn.execute(statement)
+        conn.execute(
+            """
+            INSERT INTO schema_metadata (key, value)
+            VALUES ('schema_version', ?)
+            ON CONFLICT(key) DO UPDATE SET value = excluded.value
+            """,
+            (str(SCHEMA_VERSION),),
+        )
         conn.commit()
 
 

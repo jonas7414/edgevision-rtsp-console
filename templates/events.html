@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>事件與截圖管理 | RTSP AI Dashboard</title>
+  <title data-i18n="pageTitle">事件與截圖管理 | RTSP AI Dashboard</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/events.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/ops_ux.css') }}">
 </head>
@@ -13,35 +13,36 @@
       <div class="brand">
         <div class="mark" aria-hidden="true">AI</div>
         <div>
-          <h1>事件與截圖管理</h1>
-          <p class="subtitle">篩選、檢視與清理 detection events 和 snapshot 檔案。</p>
+          <h1 data-i18n="pageHeading">事件與截圖管理</h1>
+          <p class="subtitle" data-i18n="pageSubtitle">篩選、檢視與清理 detection events 和 snapshot 檔案。</p>
         </div>
       </div>
       <div class="top-actions">
-        <span class="status-chip {% if running %}ok{% else %}warn{% endif %}">{{ '運行中' if running else '已停止' }}</span>
+        <button id="lang-btn" class="btn secondary" type="button">EN</button>
+        <span id="run-state" class="status-chip {% if running %}ok{% else %}warn{% endif %}" data-state="{{ 'running' if running else 'stopped' }}">{{ '運行中' if running else '已停止' }}</span>
         <span class="status-chip">{{ active_mode or '未設定模式' }}</span>
-        <a class="btn secondary" href="{{ url_for('model_settings_page') }}">模型設定</a>
-        <a class="btn secondary" href="{{ url_for('index') }}">回到儀表板</a>
+        <a class="btn secondary" href="{{ url_for('model_settings_page') }}" data-i18n="modelSettings">模型設定</a>
+        <a class="btn secondary" href="{{ url_for('index') }}" data-i18n="backDashboard">回到儀表板</a>
       </div>
     </header>
 
     <main class="workspace">
       <section class="summary-grid" aria-label="事件摘要">
-        <div class="metric"><small>事件總數</small><strong id="metric-total">0</strong><span>目前資料庫事件</span></div>
-        <div class="metric"><small>有截圖事件</small><strong id="metric-snapshots">0</strong><span>snapshot_path 不為空</span></div>
-        <div class="metric"><small>Snapshot 檔案</small><strong id="metric-files">0</strong><span id="metric-bytes">0 B</span></div>
-        <div class="metric"><small>最後事件</small><strong id="metric-last">-</strong><span>created_at</span></div>
+        <div class="metric"><small data-i18n="metricTotal">事件總數</small><strong id="metric-total">0</strong><span data-i18n="metricTotalHelp">目前資料庫事件</span></div>
+        <div class="metric"><small data-i18n="metricSnapshots">有截圖事件</small><strong id="metric-snapshots">0</strong><span data-i18n="metricSnapshotsHelp">snapshot_path 不為空</span></div>
+        <div class="metric"><small data-i18n="metricFiles">Snapshot 檔案</small><strong id="metric-files">0</strong><span id="metric-bytes">0 B</span></div>
+        <div class="metric"><small data-i18n="metricLast">最後事件</small><strong id="metric-last">-</strong><span>created_at</span></div>
       </section>
 
       <section class="panel" aria-labelledby="filters-title">
         <div class="panel-head">
           <div>
-            <h2 id="filters-title">篩選</h2>
-            <p>使用現有 detection_events 欄位篩選，不修改模型或 pipeline 邏輯。</p>
+            <h2 id="filters-title" data-i18n="filtersTitle">篩選</h2>
+            <p data-i18n="filtersSubtitle">使用現有 detection_events 欄位篩選，不修改模型或 pipeline 邏輯。</p>
           </div>
           <div class="button-row">
-            <button id="refresh-events" class="btn secondary" type="button">重新整理</button>
-            <button id="reset-filters" class="btn secondary" type="button">重設</button>
+            <button id="refresh-events" class="btn secondary" type="button" data-i18n="refresh">重新整理</button>
+            <button id="reset-filters" class="btn secondary" type="button" data-i18n="reset">重設</button>
           </div>
         </div>
         <div class="panel-body">
@@ -49,7 +50,7 @@
             <div>
               <label for="filter-mode">Mode</label>
               <select id="filter-mode">
-                <option value="">全部</option>
+                <option value="" data-i18n="all">全部</option>
                 {% for mode_id in modes.keys() %}<option value="{{ mode_id }}">{{ mode_id }}</option>{% endfor %}
               </select>
             </div>
@@ -59,7 +60,7 @@
             </div>
             <div>
               <label for="filter-snapshot">Snapshot</label>
-              <select id="filter-snapshot"><option value="all">全部</option><option value="with">有截圖</option><option value="without">無截圖</option></select>
+              <select id="filter-snapshot"><option value="all" data-i18n="all">全部</option><option value="with" data-i18n="withSnapshot">有截圖</option><option value="without" data-i18n="withoutSnapshot">無截圖</option></select>
             </div>
             <div>
               <label for="filter-from">From</label>
@@ -70,7 +71,7 @@
               <input id="filter-to" type="date">
             </div>
             <div>
-              <label for="page-size">每頁</label>
+              <label for="page-size" data-i18n="pageSize">每頁</label>
               <select id="page-size"><option>25</option><option selected>50</option><option>100</option><option>200</option></select>
             </div>
           </div>
@@ -81,51 +82,51 @@
         <section class="panel" aria-labelledby="events-title">
           <div class="panel-head">
             <div>
-              <h2 id="events-title">事件列表</h2>
-              <p id="events-range">尚未載入。</p>
+              <h2 id="events-title" data-i18n="eventsTitle">事件列表</h2>
+              <p id="events-range" data-i18n="notLoaded">尚未載入。</p>
             </div>
             <div class="button-row">
-              <label class="check-row"><input id="delete-snapshots" type="checkbox" checked> 同步刪除截圖檔</label>
-              <button id="delete-selected" class="btn danger" type="button" disabled>刪除選取</button>
+              <label class="check-row"><input id="delete-snapshots" type="checkbox" checked> <span data-i18n="deleteSnapshots">同步刪除截圖檔</span></label>
+              <button id="delete-selected" class="btn danger" type="button" disabled data-i18n="deleteSelected">刪除選取</button>
             </div>
           </div>
           <div class="panel-body">
-            <div id="events-state" class="state">正在載入事件...</div>
+            <div id="events-state" class="state" data-i18n="loadingEvents">正在載入事件...</div>
             <div class="table-wrap">
               <table>
-                <thead><tr><th><input id="select-all" type="checkbox" aria-label="全選目前頁面"></th><th>ID</th><th>時間</th><th>Mode</th><th>Class</th><th>Confidence</th><th>位置</th><th>截圖</th><th>Raw</th></tr></thead>
+                <thead><tr><th><input id="select-all" type="checkbox" aria-label="全選目前頁面" data-i18n-attr="aria-label:selectPage"></th><th>ID</th><th data-i18n="time">時間</th><th>Mode</th><th>Class</th><th>Confidence</th><th data-i18n="position">位置</th><th data-i18n="snapshot">截圖</th><th>Raw</th></tr></thead>
                 <tbody id="events-body" aria-live="polite"></tbody>
               </table>
             </div>
             <div class="pager">
-              <button id="prev-page" class="btn secondary" type="button">上一頁</button>
+              <button id="prev-page" class="btn secondary" type="button" data-i18n="prevPage">上一頁</button>
               <span id="page-state">第 1 頁</span>
-              <button id="next-page" class="btn secondary" type="button">下一頁</button>
+              <button id="next-page" class="btn secondary" type="button" data-i18n="nextPage">下一頁</button>
             </div>
           </div>
         </section>
 
         <aside class="stack">
           <section class="panel">
-            <div class="panel-head"><div><h2>類別摘要</h2><p>依 class_name 統計前 20 筆。</p></div></div>
+            <div class="panel-head"><div><h2 data-i18n="classSummary">類別摘要</h2><p data-i18n="classSummaryHelp">依 class_name 統計前 20 筆。</p></div></div>
             <div class="panel-body"><div id="class-summary" class="summary-list"></div></div>
           </section>
           <section class="panel">
-            <div class="panel-head"><div><h2>Mode 摘要</h2><p>依 mode_id 統計。</p></div></div>
+            <div class="panel-head"><div><h2 data-i18n="modeSummary">Mode 摘要</h2><p data-i18n="modeSummaryHelp">依 mode_id 統計。</p></div></div>
             <div class="panel-body"><div id="mode-summary" class="summary-list"></div></div>
           </section>
           <section class="panel danger-zone">
-            <div class="panel-head"><div><h2>保留清理</h2><p>刪除早於指定天數的事件，可同步移除 snapshot 檔。</p></div></div>
+            <div class="panel-head"><div><h2 data-i18n="retentionCleanup">保留清理</h2><p data-i18n="retentionHelp">刪除早於指定天數的事件，可同步移除 snapshot 檔。</p></div></div>
             <div class="panel-body stack">
               <div class="cleanup-box stack">
                 <div>
-                  <label for="cleanup-days">保留天數</label>
+                  <label for="cleanup-days" data-i18n="retentionDays">保留天數</label>
                   <input id="cleanup-days" type="number" min="1" max="3650" value="30">
                 </div>
-                <label class="check-row"><input id="cleanup-snapshots" type="checkbox" checked> 同步刪除截圖檔</label>
-                <button id="cleanup-old" class="btn danger" type="button">清理舊事件</button>
+                <label class="check-row"><input id="cleanup-snapshots" type="checkbox" checked> <span data-i18n="deleteSnapshots">同步刪除截圖檔</span></label>
+                <button id="cleanup-old" class="btn danger" type="button" data-i18n="cleanupOld">清理舊事件</button>
               </div>
-              <div id="cleanup-state" class="state">尚未執行清理。</div>
+              <div id="cleanup-state" class="state" data-i18n="cleanupIdle">尚未執行清理。</div>
             </div>
           </section>
         </aside>
@@ -133,7 +134,7 @@
     </main>
   </div>
 
-  <dialog id="snapshot-dialog"><div class="modal-head"><button id="close-dialog" class="btn secondary" type="button">關閉</button></div><div class="modal-viewer"><img id="modal-img" src="" alt="事件截圖預覽"></div></dialog>
+  <dialog id="snapshot-dialog"><div class="modal-head"><button id="close-dialog" class="btn secondary" type="button" data-i18n="close">關閉</button></div><div class="modal-viewer"><img id="modal-img" src="" alt="事件截圖預覽" data-i18n-attr="alt:snapshotPreview"></div></dialog>
 
   <script src="{{ url_for('static', filename='js/events.js') }}" defer></script>
 </body>

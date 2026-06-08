@@ -25,6 +25,7 @@ from config_manager import (
     save_config,
     set_active_mode,
     set_auto_restart,
+    set_event_storage,
     set_preview_fps,
     set_source,
     set_wayland_display,
@@ -63,6 +64,31 @@ worker = GstWorker(config)
 app = Flask(__name__)
 
 
+def _configured_admin_token():
+    return str(config.get("admin_api_token") or "").strip()
+
+
+def _request_admin_token():
+    if request.is_json:
+        payload = request.get_json(silent=True) or {}
+        if isinstance(payload, dict) and payload.get("admin_api_token"):
+            return str(payload.get("admin_api_token")).strip()
+    return str(
+        request.headers.get("X-Admin-Token")
+        or request.form.get("admin_api_token", "")
+        or request.args.get("admin_api_token", "")
+    ).strip()
+
+
+def _require_admin_token():
+    expected = _configured_admin_token()
+    if not expected:
+        return None
+    if _request_admin_token() == expected:
+        return None
+    return jsonify({"ok": False, "error": "admin token is required"}), 403
+
+
 def reload_runtime_config():
     global config, db_path, snapshot_dir
     config = load_config(CONFIG_PATH)
@@ -98,6 +124,21 @@ def _payload_bool(value, default=False):
     if isinstance(value, bool):
         return value
     return str(value).strip().lower() in ("1", "true", "yes", "on")
+
+
+def _event_storage_enabled():
+    return bool(config.get("enable_event_db", True))
+
+
+def _empty_event_summary():
+    return {
+        "total": 0,
+        "with_snapshots": 0,
+        "first_event": None,
+        "last_event": None,
+        "modes": [],
+        "classes": [],
+    }
 
 
 FILE_MANAGER_EXTENSIONS = {
@@ -585,6 +626,7 @@ def _config_summary(config_value):
         "mode_count": len(normalized.get("modes", {})),
         "preview_fps": normalized.get("preview_fps", {}),
         "auto_restart": normalized.get("auto_restart", {}),
+        "enable_event_db": normalized.get("enable_event_db"),
         "enable_snapshot": normalized.get("enable_snapshot"),
         "snapshot_interval_seconds": normalized.get("snapshot_interval_seconds"),
         "snapshot_modes": {mode_id: bool(profile.get("enable_snapshot", True)) for mode_id, profile in normalized.get("modes", {}).items()},
@@ -837,9 +879,14 @@ def _schedule_restart(delay=0.5):
 
 @app.route("/")
 def index():
-    recent_events = get_recent_events(10, db_path=db_path)
-    event_count_today = get_event_count_today(db_path=db_path)
-    class_summary_today = get_class_summary_today(db_path=db_path)
+    if _event_storage_enabled():
+        recent_events = get_recent_events(10, db_path=db_path)
+        event_count_today = get_event_count_today(db_path=db_path)
+        class_summary_today = get_class_summary_today(db_path=db_path)
+    else:
+        recent_events = []
+        event_count_today = 0
+        class_summary_today = []
     active_profile = get_active_mode_profile(config)
     return render_template(
         "dashboard.html",
@@ -853,6 +900,7 @@ def index():
         modes=config.get("modes", {}),
         source=config.get("source", {}),
         enable_wayland_display=config.get("enable_wayland_display", True),
+        enable_event_db=_event_storage_enabled(),
         preview_fps=config.get("preview_fps", {}),
         auto_restart=config.get("auto_restart", {}),
         video_files=_video_files(),
@@ -889,6 +937,9 @@ def model_settings_page():
 
 @app.route("/api/config/current")
 def api_config_current():
+    token_error = _require_admin_token()
+    if token_error:
+        return token_error
     try:
         current_config = load_config(CONFIG_PATH)
         return jsonify({
@@ -903,6 +954,9 @@ def api_config_current():
 
 @app.route("/api/config/versions")
 def api_config_versions():
+    token_error = _require_admin_token()
+    if token_error:
+        return token_error
     try:
         limit = int(request.args.get("limit", 20))
     except ValueError:
@@ -912,6 +966,9 @@ def api_config_versions():
 
 @app.route("/api/config/versions/<version_id>")
 def api_config_version_detail(version_id):
+    token_error = _require_admin_token()
+    if token_error:
+        return token_error
     try:
         payload = _read_config_version(version_id)
         return jsonify({
@@ -928,6 +985,9 @@ def api_config_version_detail(version_id):
 
 @app.route("/api/config/versions/rollback", methods=["POST"])
 def api_config_version_rollback():
+    token_error = _require_admin_token()
+    if token_error:
+        return token_error
     payload = request.get_json(silent=True) or {}
     version_id = payload.get("version_id")
     check_files = _payload_bool(payload.get("check_files"), default=True)
@@ -973,6 +1033,9 @@ def api_config_validate():
 
 @app.route("/api/config/apply", methods=["POST"])
 def api_config_apply():
+    token_error = _require_admin_token()
+    if token_error:
+        return token_error
     payload = request.get_json(silent=True) if request.is_json else {}
     check_files = _payload_bool(payload.get("check_files") if isinstance(payload, dict) else None, default=True)
     config_text = _request_config_text()
@@ -1003,6 +1066,9 @@ def api_config_apply():
 
 @app.route("/api/files")
 def api_files():
+    token_error = _require_admin_token()
+    if token_error:
+        return token_error
     root_key = request.args.get("root", "models")
     subpath = request.args.get("path", "")
     try:
@@ -1013,6 +1079,9 @@ def api_files():
 
 @app.route("/api/files/upload", methods=["POST"])
 def api_files_upload():
+    token_error = _require_admin_token()
+    if token_error:
+        return token_error
     root_key = request.form.get("root", "models")
     subpath = request.form.get("path", "")
     overwrite = _payload_bool(request.form.get("overwrite"), default=False)
@@ -1031,6 +1100,9 @@ def api_files_upload():
 
 @app.route("/api/files/download", methods=["POST"])
 def api_files_download():
+    token_error = _require_admin_token()
+    if token_error:
+        return token_error
     payload = request.get_json(silent=True) or {}
     root_key = payload.get("root", "models")
     subpath = payload.get("path", "")
@@ -1074,6 +1146,9 @@ def api_files_download():
 
 @app.route("/api/files/delete", methods=["POST", "DELETE"])
 def api_files_delete():
+    token_error = _require_admin_token()
+    if token_error:
+        return token_error
     payload = request.get_json(silent=True) or {}
     root_key = payload.get("root", "models")
     subpath = payload.get("path", "")
@@ -1127,6 +1202,9 @@ def latest_frame():
 
 @app.route("/start", methods=["GET", "POST"])
 def start():
+    token_error = _require_admin_token()
+    if token_error:
+        return token_error
     reload_runtime_config()
     worker.start()
     if request.is_json:
@@ -1136,6 +1214,9 @@ def start():
 
 @app.route("/stop", methods=["GET", "POST"])
 def stop():
+    token_error = _require_admin_token()
+    if token_error:
+        return token_error
     worker.stop()
     if request.is_json:
         return jsonify(worker.get_status())
@@ -1144,6 +1225,9 @@ def stop():
 
 @app.route("/admin/restart", methods=["POST"])
 def restart_flask():
+    token_error = _require_admin_token()
+    if token_error:
+        return token_error
     _schedule_restart()
     return jsonify({"ok": True, "restarting": True})
 
@@ -1166,6 +1250,9 @@ def api_models():
 @app.route("/modes/switch", methods=["POST"])
 @app.route("/models/switch", methods=["POST"])
 def switch_mode():
+    token_error = _require_admin_token()
+    if token_error:
+        return token_error
     requested_mode_id = request.form.get("mode_id") or request.form.get("model_id")
     if request.is_json:
         payload = request.get_json(silent=True) or {}
@@ -1202,6 +1289,9 @@ def switch_mode():
 
 @app.route("/source", methods=["POST"])
 def update_source():
+    token_error = _require_admin_token()
+    if token_error:
+        return token_error
     payload = request.get_json(silent=True) if request.is_json else request.form
     source_type = payload.get("source_type") or payload.get("type")
     rtsp_url = payload.get("rtsp_url")
@@ -1245,6 +1335,9 @@ def update_source():
 
 @app.route("/settings/preview", methods=["POST"])
 def update_preview_settings():
+    token_error = _require_admin_token()
+    if token_error:
+        return token_error
     payload = request.get_json(silent=True) if request.is_json else request.form
     try:
         updated_config = set_preview_fps(
@@ -1265,6 +1358,9 @@ def update_preview_settings():
 
 @app.route("/settings/auto-restart", methods=["POST"])
 def update_auto_restart_settings():
+    token_error = _require_admin_token()
+    if token_error:
+        return token_error
     payload = request.get_json(silent=True) if request.is_json else request.form
     enabled_value = payload.get("auto_restart_enabled")
     if not request.is_json:
@@ -1287,8 +1383,35 @@ def update_auto_restart_settings():
     return redirect(url_for("index"))
 
 
+@app.route("/settings/events", methods=["POST"])
+def update_event_storage_settings():
+    token_error = _require_admin_token()
+    if token_error:
+        return token_error
+    payload = request.get_json(silent=True) if request.is_json else request.form
+    enabled_value = payload.get("enable_event_db")
+    if not request.is_json:
+        enabled_value = _payload_last(payload, "enable_event_db")
+    try:
+        updated_config = set_event_storage(
+            load_config(CONFIG_PATH),
+            enabled=_payload_bool(enabled_value, default=False),
+        )
+        _save_config_with_version(updated_config, reason="event_storage_update")
+        reload_runtime_config()
+    except Exception as exc:
+        if request.is_json:
+            return jsonify({"ok": False, "error": str(exc)}), 400
+    if request.is_json:
+        return jsonify({"ok": True, "enable_event_db": _event_storage_enabled()})
+    return redirect(url_for("index"))
+
+
 @app.route("/settings/wayland-display", methods=["POST"])
 def update_wayland_display_settings():
+    token_error = _require_admin_token()
+    if token_error:
+        return token_error
     payload = request.get_json(silent=True) if request.is_json else request.form
     payload = payload or {}
     if request.is_json:
@@ -1328,6 +1451,9 @@ def api_source_config():
 
 @app.route("/upload", methods=["POST"])
 def upload_video():
+    token_error = _require_admin_token()
+    if token_error:
+        return token_error
     file = request.files.get("video")
     if not file or not file.filename:
         return redirect(url_for("index"))
@@ -1347,6 +1473,9 @@ def upload_video():
 
 @app.route("/api/rtsp/scan", methods=["GET", "POST"])
 def api_rtsp_scan():
+    token_error = _require_admin_token()
+    if token_error:
+        return token_error
     payload = request.get_json(silent=True) if request.is_json else request.values
     subnet = payload.get("subnet") or config.get("rtsp_scan_subnet") or None
     timeout = payload.get("timeout") or 8
@@ -1369,6 +1498,15 @@ def events_page():
 
 @app.route("/api/events/manage")
 def api_events_manage():
+    if not _event_storage_enabled():
+        return jsonify({
+            "ok": True,
+            "disabled": True,
+            "events": [],
+            "total": 0,
+            "summary": _empty_event_summary(),
+            "snapshot_storage": {"files": 0, "bytes": 0, "root": snapshot_dir.relative_to(BASE_DIR).as_posix() if snapshot_dir.is_relative_to(BASE_DIR) else snapshot_dir.as_posix()},
+        })
     try:
         limit = int(request.args.get("limit", 50))
     except ValueError:
@@ -1393,7 +1531,19 @@ def api_events_manage():
 
 @app.route("/api/events/delete", methods=["POST", "DELETE"])
 def api_events_delete():
+    token_error = _require_admin_token()
+    if token_error:
+        return token_error
     payload = request.get_json(silent=True) or {}
+    if not _event_storage_enabled():
+        return jsonify({
+            "ok": True,
+            "disabled": True,
+            "deleted": 0,
+            "snapshots": {"deleted_files": 0, "deleted_bytes": 0},
+            "summary": _empty_event_summary(),
+            "snapshot_storage": {"files": 0, "bytes": 0, "root": snapshot_dir.relative_to(BASE_DIR).as_posix() if snapshot_dir.is_relative_to(BASE_DIR) else snapshot_dir.as_posix()},
+        })
     ids = payload.get("ids") or []
     delete_snapshots = _payload_bool(payload.get("delete_snapshots"), default=False)
     try:
@@ -1412,7 +1562,20 @@ def api_events_delete():
 
 @app.route("/api/events/cleanup", methods=["POST"])
 def api_events_cleanup():
+    token_error = _require_admin_token()
+    if token_error:
+        return token_error
     payload = request.get_json(silent=True) or {}
+    if not _event_storage_enabled():
+        return jsonify({
+            "ok": True,
+            "disabled": True,
+            "cutoff": None,
+            "deleted": 0,
+            "snapshots": {"deleted_files": 0, "deleted_bytes": 0},
+            "summary": _empty_event_summary(),
+            "snapshot_storage": {"files": 0, "bytes": 0, "root": snapshot_dir.relative_to(BASE_DIR).as_posix() if snapshot_dir.is_relative_to(BASE_DIR) else snapshot_dir.as_posix()},
+        })
     delete_snapshots = _payload_bool(payload.get("delete_snapshots"), default=True)
     try:
         older_than_days = int(payload.get("older_than_days", 30))
@@ -1435,6 +1598,16 @@ def api_events_cleanup():
 
 @app.route("/api/events")
 def api_events():
+    if not _event_storage_enabled():
+        return jsonify(
+            {
+                "disabled": True,
+                "events": [],
+                "event_count_today": 0,
+                "event_count": 0,
+                "class_summary_today": [],
+            }
+        )
     try:
         limit = int(request.args.get("limit", 10))
     except ValueError:
@@ -1452,9 +1625,16 @@ def api_events():
 
 @app.route("/api/events/clear", methods=["POST", "DELETE"])
 def api_events_clear():
-    deleted = clear_detection_events(db_path=db_path)
+    token_error = _require_admin_token()
+    if token_error:
+        return token_error
+    if not _event_storage_enabled():
+        deleted = 0
+    else:
+        deleted = clear_detection_events(db_path=db_path)
     return jsonify({
         "ok": True,
+        "disabled": not _event_storage_enabled(),
         "deleted": deleted,
         "events": [],
         "event_count_today": 0,
@@ -1474,7 +1654,7 @@ if __name__ == "__main__":
     app.run(
         host=config.get("flask_host", "0.0.0.0"),
         port=int(config.get("flask_port", 5000)),
-        debug=True,
+        debug=bool(config.get("flask_debug", False)),
         use_reloader=False,
         threaded=True,
     )

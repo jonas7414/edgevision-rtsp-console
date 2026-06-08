@@ -17,12 +17,15 @@ The current implementation includes:
 - Browser live view from `jpegenc ! appsink`
 - Detection metadata parsing with `qtimlmetaparser module=json`
 - Metadata debug state exposed through `/status`
+- SQLite event storage with snapshot capture and event cleanup APIs
+- Online config validation, config version backups, and rollback
+- Local file management for models, labels, videos, and config assets
 
-SQLite storage, event tables, and snapshots are intentionally not implemented yet.
+SQLite storage, event tables, and snapshots are implemented through `db.py`, `/api/events*`, and the configured `snapshot_dir`.
 
 ## System Architecture
 
-`app.py` creates the Flask application and owns one shared `GstWorker` instance. Flask routes only start, stop, and read the latest JPEG frame. The GStreamer pipeline runs in a background thread with its own `GLib.MainLoop`.
+`app.py` creates the Flask application and owns one shared `GstWorker` instance. Flask routes start and stop the pipeline, expose the latest JPEG frame, manage runtime configuration, manage local model/video files, and expose event management APIs. The GStreamer pipeline runs in a background thread with its own `GLib.MainLoop`.
 
 `gst_worker.py` owns:
 
@@ -34,7 +37,11 @@ SQLite storage, event tables, and snapshots are intentionally not implemented ye
 - metadata appsink `new-sample` callback
 - shared `latest_jpeg` buffer
 - latest raw/JSON metadata state
+- event and snapshot counters
+- auto-restart state
 - `threading.Lock` protection for JPEG frame access
+
+`db.py` owns the SQLite event schema, lightweight schema metadata, and query indexes used by the dashboard event views.
 
 ## GStreamer Pipeline Concept
 
@@ -176,10 +183,16 @@ Edit `config.json` for your camera and model paths:
   "confidence_threshold": 75.0,
   "enable_wayland_display": true,
   "enable_flask_stream": true,
+  "flask_debug": false,
+  "admin_api_token": "",
   "flask_host": "0.0.0.0",
   "flask_port": 5000
 }
 ```
+
+`flask_debug` should stay `false` for deployment, especially when `flask_host` is `0.0.0.0`.
+
+`admin_api_token` is optional. When it is non-empty, management endpoints such as config apply/rollback, file upload/download/delete, source changes, RTSP scan, event deletion, and process restart require the token through `X-Admin-Token`, `admin_api_token` form data, query string, or JSON payload. Leave it empty only on trusted local networks.
 
 ## Run
 
@@ -429,6 +442,8 @@ Common model switching issues:
 
 Version 3 stores parsed detection metadata as SQLite events and can save the current MJPEG frame as a snapshot when an event is inserted.
 
+Set `enable_event_db` to `false` from `config.json` or the dashboard Event Storage setting to disable event persistence. When disabled, the worker does not write detection events to SQLite and does not create event snapshots; event APIs return empty results without reading the database.
+
 The event database defaults to:
 
 ```text
@@ -447,6 +462,7 @@ The database schema is:
 CREATE TABLE IF NOT EXISTS detection_events (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     timestamp TEXT NOT NULL,
+    mode_id TEXT,
     class_name TEXT,
     confidence REAL,
     x INTEGER,

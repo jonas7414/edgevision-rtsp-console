@@ -7,6 +7,159 @@ const eventsBody = document.getElementById('events-body');
     let offset = 0;
     let total = 0;
     let currentEvents = [];
+    let lang = localStorage.getItem('lang') || 'zh';
+    const i18n = {
+      zh: {
+        pageTitle: '事件與截圖管理 | RTSP AI Dashboard',
+        pageHeading: '事件與截圖管理',
+        pageSubtitle: '篩選、檢視與清理 detection events 和 snapshot 檔案。',
+        running: '運行中',
+        stopped: '已停止',
+        modelSettings: '模型設定',
+        backDashboard: '回到儀表板',
+        metricTotal: '事件總數',
+        metricTotalHelp: '目前資料庫事件',
+        metricSnapshots: '有截圖事件',
+        metricSnapshotsHelp: 'snapshot_path 不為空',
+        metricFiles: 'Snapshot 檔案',
+        metricLast: '最後事件',
+        filtersTitle: '篩選',
+        filtersSubtitle: '使用現有 detection_events 欄位篩選，不修改模型或 pipeline 邏輯。',
+        refresh: '重新整理',
+        reset: '重設',
+        all: '全部',
+        withSnapshot: '有截圖',
+        withoutSnapshot: '無截圖',
+        pageSize: '每頁',
+        eventsTitle: '事件列表',
+        notLoaded: '尚未載入。',
+        deleteSnapshots: '同步刪除截圖檔',
+        deleteSelected: '刪除選取',
+        loadingEvents: '正在載入事件...',
+        selectPage: '全選目前頁面',
+        time: '時間',
+        position: '位置',
+        snapshot: '截圖',
+        prevPage: '上一頁',
+        nextPage: '下一頁',
+        classSummary: '類別摘要',
+        classSummaryHelp: '依 class_name 統計前 20 筆。',
+        modeSummary: 'Mode 摘要',
+        modeSummaryHelp: '依 mode_id 統計。',
+        retentionCleanup: '保留清理',
+        retentionHelp: '刪除早於指定天數的事件，可同步移除 snapshot 檔。',
+        retentionDays: '保留天數',
+        cleanupOld: '清理舊事件',
+        cleanupIdle: '尚未執行清理。',
+        close: '關閉',
+        snapshotPreview: '事件截圖預覽',
+        processing: '處理中...',
+        noData: '尚無資料。',
+        noMatchingEvents: '沒有符合條件的事件。',
+        eventSnapshotAlt: '事件截圖',
+        selectEvent: id => `選取事件 ${id}`,
+        pageState: (page, pages) => `第 ${page} / ${pages} 頁`,
+        range: (from, to, totalValue) => `顯示 ${from}-${to} / ${totalValue}`,
+        loadingState: '正在載入事件...',
+        loadFailed: '事件載入失敗',
+        updated: '事件已更新。',
+        invalidJson: '伺服器回應不是有效 JSON',
+        requestFailed: '請求失敗',
+        confirmDelete: count => `確定刪除 ${count} 筆事件？`,
+        deleted: (events, files) => `已刪除 ${events} 筆事件，${files} 個截圖檔。`,
+        deleteFailed: '刪除失敗',
+        confirmCleanup: days => `確定清理早於 ${days} 天的事件？`,
+        cleaned: (events, files) => `已清理 ${events} 筆事件，${files} 個截圖檔。`,
+        cleanupFailed: '清理失敗'
+      },
+      en: {
+        pageTitle: 'Event and Snapshot Management | RTSP AI Dashboard',
+        pageHeading: 'Event and Snapshot Management',
+        pageSubtitle: 'Filter, inspect, and clean up detection events and snapshot files.',
+        running: 'RUNNING',
+        stopped: 'STOPPED',
+        modelSettings: 'Model Settings',
+        backDashboard: 'Back to Dashboard',
+        metricTotal: 'Total Events',
+        metricTotalHelp: 'Current database events',
+        metricSnapshots: 'Events With Snapshots',
+        metricSnapshotsHelp: 'snapshot_path is present',
+        metricFiles: 'Snapshot Files',
+        metricLast: 'Last Event',
+        filtersTitle: 'Filters',
+        filtersSubtitle: 'Filter existing detection_events fields without changing model or pipeline logic.',
+        refresh: 'Refresh',
+        reset: 'Reset',
+        all: 'All',
+        withSnapshot: 'With snapshot',
+        withoutSnapshot: 'Without snapshot',
+        pageSize: 'Page size',
+        eventsTitle: 'Event List',
+        notLoaded: 'Not loaded yet.',
+        deleteSnapshots: 'Delete snapshot files too',
+        deleteSelected: 'Delete Selected',
+        loadingEvents: 'Loading events...',
+        selectPage: 'Select current page',
+        time: 'Time',
+        position: 'Box',
+        snapshot: 'Snapshot',
+        prevPage: 'Previous',
+        nextPage: 'Next',
+        classSummary: 'Class Summary',
+        classSummaryHelp: 'Top 20 counts by class_name.',
+        modeSummary: 'Mode Summary',
+        modeSummaryHelp: 'Counts by mode_id.',
+        retentionCleanup: 'Retention Cleanup',
+        retentionHelp: 'Delete events older than the selected number of days and optionally remove snapshot files.',
+        retentionDays: 'Retention days',
+        cleanupOld: 'Clean Old Events',
+        cleanupIdle: 'Cleanup has not run yet.',
+        close: 'Close',
+        snapshotPreview: 'Event snapshot preview',
+        processing: 'Processing...',
+        noData: 'No data yet.',
+        noMatchingEvents: 'No matching events.',
+        eventSnapshotAlt: 'Event snapshot',
+        selectEvent: id => `Select event ${id}`,
+        pageState: (page, pages) => `Page ${page} / ${pages}`,
+        range: (from, to, totalValue) => `Showing ${from}-${to} / ${totalValue}`,
+        loadingState: 'Loading events...',
+        loadFailed: 'Event load failed',
+        updated: 'Events updated.',
+        invalidJson: 'Server response was not valid JSON',
+        requestFailed: 'Request failed',
+        confirmDelete: count => `Delete ${count} selected event(s)?`,
+        deleted: (events, files) => `Deleted ${events} event(s) and ${files} snapshot file(s).`,
+        deleteFailed: 'Delete failed',
+        confirmCleanup: days => `Clean events older than ${days} day(s)?`,
+        cleaned: (events, files) => `Cleaned ${events} event(s) and ${files} snapshot file(s).`,
+        cleanupFailed: 'Cleanup failed'
+      }
+    };
+
+    function t(key, ...args) {
+      const value = (i18n[lang] && i18n[lang][key]) || i18n.zh[key] || key;
+      return typeof value === 'function' ? value(...args) : value;
+    }
+
+    function applyLang() {
+      document.documentElement.lang = lang === 'zh' ? 'zh-Hant' : 'en';
+      document.title = t('pageTitle');
+      const langButton = document.getElementById('lang-btn');
+      if (langButton) langButton.textContent = lang === 'zh' ? 'EN' : '中';
+      document.querySelectorAll('[data-i18n]').forEach(element => {
+        element.textContent = t(element.dataset.i18n);
+      });
+      document.querySelectorAll('[data-i18n-attr]').forEach(element => {
+        element.dataset.i18nAttr.split(',').forEach(pair => {
+          const [attr, key] = pair.split(':').map(part => part.trim());
+          if (attr && key) element.setAttribute(attr, t(key));
+        });
+      });
+      const runState = document.getElementById('run-state');
+      if (runState) runState.textContent = t(runState.dataset.state || 'stopped');
+      updatePager(Number(document.getElementById('page-size').value || 50));
+    }
 
     function formatBytes(bytes) {
       const value = Number(bytes || 0);
@@ -24,7 +177,7 @@ const eventsBody = document.getElementById('events-body');
       if (!button.dataset.originalText) button.dataset.originalText = button.textContent;
       button.disabled = busy;
       button.setAttribute('aria-busy', busy ? 'true' : 'false');
-      button.textContent = busy ? (text || '處理中...') : button.dataset.originalText;
+      button.textContent = busy ? (text || t('processing')) : button.dataset.originalText;
     }
 
     function selectedIds() {
@@ -55,7 +208,7 @@ const eventsBody = document.getElementById('events-body');
 
     function renderSummaryList(targetId, rows, nameKey) {
       const target = document.getElementById(targetId);
-      target.innerHTML = (rows || []).map(row => `<div class="summary-row"><strong>${escapeHtml(row[nameKey] || 'unknown')}</strong><span>${Number(row.count || 0)}</span></div>`).join('') || '<div class="state">尚無資料。</div>';
+      target.innerHTML = (rows || []).map(row => `<div class="summary-row"><strong>${escapeHtml(row[nameKey] || 'unknown')}</strong><span>${Number(row.count || 0)}</span></div>`).join('') || `<div class="state">${escapeHtml(t('noData'))}</div>`;
     }
 
     function renderMetrics(data) {
@@ -73,7 +226,7 @@ const eventsBody = document.getElementById('events-body');
     function renderEvents(events) {
       currentEvents = events || [];
       if (!currentEvents.length) {
-        eventsBody.innerHTML = '<tr class="empty-row"><td colspan="9">沒有符合條件的事件。</td></tr>';
+        eventsBody.innerHTML = `<tr class="empty-row"><td colspan="9">${escapeHtml(t('noMatchingEvents'))}</td></tr>`;
         syncSelectionState();
         return;
       }
@@ -81,9 +234,9 @@ const eventsBody = document.getElementById('events-body');
         const conf = event.confidence == null ? '-' : Number(event.confidence).toFixed(2);
         const box = [event.x, event.y, event.width, event.height].every(value => value != null) ? `${event.x}, ${event.y}, ${event.width}x${event.height}` : '-';
         const snapshotSrc = event.snapshot_path ? `/${event.snapshot_path}` : '';
-        const snap = snapshotSrc ? `<button class="snapshot-button" type="button" data-src="${escapeHtml(snapshotSrc)}"><img class="snapshot" src="${escapeHtml(snapshotSrc)}" alt="事件截圖"></button>` : '-';
+        const snap = snapshotSrc ? `<button class="snapshot-button" type="button" data-src="${escapeHtml(snapshotSrc)}"><img class="snapshot" src="${escapeHtml(snapshotSrc)}" alt="${escapeHtml(t('eventSnapshotAlt'))}"></button>` : '-';
         const raw = event.raw_metadata ? escapeHtml(event.raw_metadata) : '-';
-        return `<tr><td><input type="checkbox" data-event-id="${event.id}" aria-label="選取事件 ${event.id}"></td><td class="mono">${event.id}</td><td class="mono">${escapeHtml(event.created_at || '')}</td><td>${escapeHtml(event.mode_id || '-')}</td><td>${escapeHtml(event.class_name || '-')}</td><td>${conf}</td><td class="mono">${escapeHtml(box)}</td><td>${snap}</td><td class="raw-cell" title="${raw}">${raw}</td></tr>`;
+        return `<tr><td><input type="checkbox" data-event-id="${event.id}" aria-label="${escapeHtml(t('selectEvent', event.id))}"></td><td class="mono">${event.id}</td><td class="mono">${escapeHtml(event.created_at || '')}</td><td>${escapeHtml(event.mode_id || '-')}</td><td>${escapeHtml(event.class_name || '-')}</td><td>${conf}</td><td class="mono">${escapeHtml(box)}</td><td>${snap}</td><td class="raw-cell" title="${raw}">${raw}</td></tr>`;
       }).join('');
       syncSelectionState();
     }
@@ -91,52 +244,52 @@ const eventsBody = document.getElementById('events-body');
     function updatePager(limit) {
       const page = Math.floor(offset / limit) + 1;
       const pages = Math.max(1, Math.ceil(total / limit));
-      document.getElementById('page-state').textContent = `第 ${page} / ${pages} 頁`;
+      document.getElementById('page-state').textContent = t('pageState', page, pages);
       document.getElementById('prev-page').disabled = offset <= 0;
       document.getElementById('next-page').disabled = offset + limit >= total;
-      document.getElementById('events-range').textContent = `顯示 ${total ? offset + 1 : 0}-${Math.min(offset + limit, total)} / ${total}`;
+      document.getElementById('events-range').textContent = t('range', total ? offset + 1 : 0, Math.min(offset + limit, total), total);
     }
 
     async function loadEvents() {
       eventsState.className = 'state';
-      eventsState.textContent = '正在載入事件...';
+      eventsState.textContent = t('loadingState');
       const params = queryParams();
       const limit = Number(params.get('limit'));
       try {
         const response = await fetch('/api/events/manage?' + params.toString(), {cache: 'no-store'});
         const data = await response.json();
-        if (!response.ok || data.ok === false) throw new Error(data.error || '事件載入失敗');
+        if (!response.ok || data.ok === false) throw new Error(data.error || t('loadFailed'));
         total = Number(data.total || 0);
         renderMetrics(data);
         renderEvents(data.events || []);
         updatePager(limit);
         eventsState.className = 'state ok';
-        eventsState.textContent = '事件已更新。';
+        eventsState.textContent = t('updated');
       } catch (error) {
         eventsState.className = 'state error';
-        eventsState.textContent = error.message || '事件載入失敗';
+        eventsState.textContent = error.message || t('loadFailed');
       }
     }
 
     async function postJson(url, payload) {
       const response = await fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload), cache: 'no-store'});
-      const data = await response.json().catch(() => ({ok:false,error:'伺服器回應不是有效 JSON'}));
-      if (!response.ok || data.ok === false) throw new Error(data.error || '請求失敗');
+      const data = await response.json().catch(() => ({ok:false,error:t('invalidJson')}));
+      if (!response.ok || data.ok === false) throw new Error(data.error || t('requestFailed'));
       return data;
     }
 
     async function deleteSelectedEvents() {
       const ids = selectedIds();
       if (!ids.length) return;
-      if (!window.confirm(`確定刪除 ${ids.length} 筆事件？`)) return;
+      if (!window.confirm(t('confirmDelete', ids.length))) return;
       setBusy(deleteSelected, true);
       try {
         const data = await postJson('/api/events/delete', {ids, delete_snapshots: document.getElementById('delete-snapshots').checked});
         document.getElementById('cleanup-state').className = 'state ok';
-        document.getElementById('cleanup-state').textContent = `已刪除 ${data.deleted || 0} 筆事件，${data.snapshots?.deleted_files || 0} 個截圖檔。`;
+        document.getElementById('cleanup-state').textContent = t('deleted', data.deleted || 0, data.snapshots?.deleted_files || 0);
         await loadEvents();
       } catch (error) {
-        window.alert(error.message || '刪除失敗');
+        window.alert(error.message || t('deleteFailed'));
       } finally {
         setBusy(deleteSelected, false);
       }
@@ -144,19 +297,19 @@ const eventsBody = document.getElementById('events-body');
 
     async function cleanupOldEvents() {
       const days = Number(document.getElementById('cleanup-days').value || 30);
-      if (!window.confirm(`確定清理早於 ${days} 天的事件？`)) return;
+      if (!window.confirm(t('confirmCleanup', days))) return;
       const button = document.getElementById('cleanup-old');
       const state = document.getElementById('cleanup-state');
       setBusy(button, true);
       try {
         const data = await postJson('/api/events/cleanup', {older_than_days: days, delete_snapshots: document.getElementById('cleanup-snapshots').checked});
         state.className = 'state ok';
-        state.textContent = `已清理 ${data.deleted || 0} 筆事件，${data.snapshots?.deleted_files || 0} 個截圖檔。`;
+        state.textContent = t('cleaned', data.deleted || 0, data.snapshots?.deleted_files || 0);
         offset = 0;
         await loadEvents();
       } catch (error) {
         state.className = 'state error';
-        state.textContent = error.message || '清理失敗';
+        state.textContent = error.message || t('cleanupFailed');
       } finally {
         setBusy(button, false);
       }
@@ -184,4 +337,11 @@ const eventsBody = document.getElementById('events-body');
     document.getElementById('close-dialog').addEventListener('click', () => { dialog.close(); modalImg.removeAttribute('src'); });
     deleteSelected.addEventListener('click', deleteSelectedEvents);
     document.getElementById('cleanup-old').addEventListener('click', cleanupOldEvents);
+    document.getElementById('lang-btn').addEventListener('click', () => {
+      lang = lang === 'zh' ? 'en' : 'zh';
+      localStorage.setItem('lang', lang);
+      applyLang();
+      renderEvents(currentEvents);
+    });
+    applyLang();
     loadEvents();

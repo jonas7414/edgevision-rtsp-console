@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>模型設定 | RTSP AI Dashboard</title>
+  <title data-i18n="pageTitle">模型設定 | RTSP AI Dashboard</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/model_settings.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/ops_ux.css') }}">
 </head>
@@ -13,15 +13,16 @@
       <div class="brand">
         <div class="mark" aria-hidden="true">AI</div>
         <div>
-          <h1>模型設定</h1>
-          <p class="subtitle">線上調整 config.json、驗證設定，並套用到目前 Runtime。</p>
+          <h1 data-i18n="pageHeading">模型設定</h1>
+          <p class="subtitle" data-i18n="pageSubtitle">線上調整 config.json、驗證設定，並套用到目前 Runtime。</p>
         </div>
       </div>
       <div class="top-actions">
-        <span class="status-chip {% if running %}ok{% else %}warn{% endif %}">{{ '運行中' if running else '已停止' }}</span>
+        <button id="lang-btn" class="btn secondary" type="button">EN</button>
+        <span id="run-state" class="status-chip {% if running %}ok{% else %}warn{% endif %}" data-state="{{ 'running' if running else 'stopped' }}">{{ '運行中' if running else '已停止' }}</span>
         <span class="status-chip">{{ active_mode or '未設定模式' }}</span>
-        <a class="btn secondary" href="{{ url_for('events_page') }}">事件管理</a>
-        <a class="btn secondary" href="{{ url_for('index') }}">回到儀表板</a>
+        <a class="btn secondary" href="{{ url_for('events_page') }}" data-i18n="eventManager">事件管理</a>
+        <a class="btn secondary" href="{{ url_for('index') }}" data-i18n="backDashboard">回到儀表板</a>
       </div>
     </header>
 
@@ -151,21 +152,21 @@
         <section class="panel">
           <div class="panel-head">
             <div>
-              <h2>截圖設定</h2>
-              <p>控制 snapshot 產生頻率與各模式截圖開關，變更會先寫入左側 JSON。</p>
+              <h2 data-i18n="snapshotSettings">截圖設定</h2>
+              <p data-i18n="snapshotSettingsHelp">控制 snapshot 產生頻率與各模式截圖開關，變更會先寫入左側 JSON。</p>
             </div>
           </div>
           <div class="panel-body settings-grid">
             <div>
-              <label for="snapshot-interval">截圖間隔秒數</label>
-              <input id="snapshot-interval" type="number" min="0" step="1" value="10" aria-label="截圖間隔秒數">
-              <p class="subtitle">0 代表不限制；建議至少 10 秒，避免短時間產生太多圖片。</p>
+              <label for="snapshot-interval" data-i18n="snapshotInterval">截圖間隔秒數</label>
+              <input id="snapshot-interval" type="number" min="0" step="1" value="10" aria-label="截圖間隔秒數" data-i18n-attr="aria-label:snapshotInterval">
+              <p class="subtitle" data-i18n="snapshotIntervalHelp">0 代表不限制；建議至少 10 秒，避免短時間產生太多圖片。</p>
             </div>
             <div>
-              <label>各模式 Screen Shot</label>
+              <label data-i18n="modeScreenshots">各模式 Screen Shot</label>
               <div id="mode-snapshot-list" class="mode-snapshot-list" aria-live="polite"></div>
             </div>
-            <button id="write-snapshot-settings" class="btn secondary" type="button">寫入 JSON</button>
+            <button id="write-snapshot-settings" class="btn secondary" type="button" data-i18n="writeJson">寫入 JSON</button>
           </div>
         </section>
 
@@ -210,8 +211,8 @@
             <div class="summary-item"><small>模型</small><strong id="summary-model">-</strong></div>
             <div class="summary-item"><small>標籤</small><strong id="summary-labels">-</strong></div>
             <div class="summary-item"><small>預覽 FPS</small><strong id="summary-fps">-</strong></div>
-            <div class="summary-item"><small>截圖間隔</small><strong id="summary-snapshot-interval">-</strong></div>
-            <div class="summary-item"><small>截圖模式</small><strong id="summary-snapshot-modes">-</strong></div>
+            <div class="summary-item"><small data-i18n="summarySnapshotInterval">截圖間隔</small><strong id="summary-snapshot-interval">-</strong></div>
+            <div class="summary-item"><small data-i18n="summarySnapshotModes">截圖模式</small><strong id="summary-snapshot-modes">-</strong></div>
           </div>
         </section>
       </aside>

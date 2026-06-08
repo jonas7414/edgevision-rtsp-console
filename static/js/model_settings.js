@@ -30,11 +30,93 @@ const editor = document.getElementById('config-editor');
     let selectedAbsolutePath = '';
     let selectedRelativePath = '';
     let currentParent = null;
+    let latestSummary = null;
+    let lang = localStorage.getItem('lang') || 'zh';
+    const i18n = {
+      zh: {
+        pageTitle: '模型設定 | RTSP AI Dashboard',
+        pageHeading: '模型設定',
+        pageSubtitle: '線上調整 config.json、驗證設定，並套用到目前 Runtime。',
+        running: '運行中',
+        stopped: '已停止',
+        eventManager: '事件管理',
+        backDashboard: '回到儀表板',
+        snapshotSettings: '截圖設定',
+        snapshotSettingsHelp: '控制 snapshot 產生頻率與各模式截圖開關，變更會先寫入左側 JSON。',
+        snapshotInterval: '截圖間隔秒數',
+        snapshotIntervalHelp: '0 代表不限制；建議至少 10 秒，避免短時間產生太多圖片。',
+        modeScreenshots: '各模式 Screen Shot',
+        writeJson: '寫入 JSON',
+        summarySnapshotInterval: '截圖間隔',
+        summarySnapshotModes: '截圖模式',
+        processing: '處理中...',
+        noValidationOutput: '尚無驗證輸出。',
+        allClosed: '全部關閉',
+        snapshotJsonError: 'JSON 格式錯誤，無法讀取截圖設定。',
+        noModes: '目前 JSON 沒有 modes 設定。',
+        snapshotWritten: '截圖設定已寫入 JSON，請驗證後再線上套用。',
+        snapshotWriteFailed: '無法寫入截圖設定。',
+        invalidJson: '伺服器回應不是有效 JSON',
+        requestFailed: '請求失敗',
+        requestTimeout: '請求逾時，請確認 Flask API 是否仍在回應。'
+      },
+      en: {
+        pageTitle: 'Model Settings | RTSP AI Dashboard',
+        pageHeading: 'Model Settings',
+        pageSubtitle: 'Edit config.json online, validate settings, and apply them to the current runtime.',
+        running: 'RUNNING',
+        stopped: 'STOPPED',
+        eventManager: 'Event Manager',
+        backDashboard: 'Back to Dashboard',
+        snapshotSettings: 'Snapshot Settings',
+        snapshotSettingsHelp: 'Control snapshot frequency and per-mode snapshot toggles. Changes are written to the JSON editor first.',
+        snapshotInterval: 'Snapshot interval seconds',
+        snapshotIntervalHelp: '0 means unlimited. At least 10 seconds is recommended to avoid creating too many images quickly.',
+        modeScreenshots: 'Per-mode Screenshots',
+        writeJson: 'Write JSON',
+        summarySnapshotInterval: 'Snapshot Interval',
+        summarySnapshotModes: 'Snapshot Modes',
+        processing: 'Processing...',
+        noValidationOutput: 'No validation output yet.',
+        allClosed: 'All disabled',
+        snapshotJsonError: 'Invalid JSON. Snapshot settings cannot be read.',
+        noModes: 'The current JSON has no modes setting.',
+        snapshotWritten: 'Snapshot settings were written to JSON. Validate before applying online.',
+        snapshotWriteFailed: 'Unable to write snapshot settings.',
+        invalidJson: 'Server response was not valid JSON',
+        requestFailed: 'Request failed',
+        requestTimeout: 'Request timed out. Check whether the Flask API is still responding.'
+      }
+    };
+
+    function t(key) {
+      return (i18n[lang] && i18n[lang][key]) || i18n.zh[key] || key;
+    }
+
+    function applyLang() {
+      document.documentElement.lang = lang === 'zh' ? 'zh-Hant' : 'en';
+      document.title = t('pageTitle');
+      const langButton = document.getElementById('lang-btn');
+      if (langButton) langButton.textContent = lang === 'zh' ? 'EN' : '中';
+      document.querySelectorAll('[data-i18n]').forEach(element => {
+        element.textContent = t(element.dataset.i18n);
+      });
+      document.querySelectorAll('[data-i18n-attr]').forEach(element => {
+        element.dataset.i18nAttr.split(',').forEach(pair => {
+          const [attr, key] = pair.split(':').map(part => part.trim());
+          if (attr && key) element.setAttribute(attr, t(key));
+        });
+      });
+      const runState = document.getElementById('run-state');
+      if (runState) runState.textContent = t(runState.dataset.state || 'stopped');
+      syncSnapshotControls();
+      if (latestSummary) updateSummary(latestSummary);
+    }
 
     function setValidation(kind, message, detail) {
       validationState.className = 'state ' + (kind || '');
       validationState.textContent = message;
-      validationDetail.textContent = detail || '尚無驗證輸出。';
+      validationDetail.textContent = detail || t('noValidationOutput');
     }
 
     function renderLineGutter(errorLine = null) {
@@ -56,16 +138,17 @@ const editor = document.getElementById('config-editor');
     }
 
     function setBusy(button, busy) {
-      if (!button.dataset.originalText && button.textContent !== '處理中...') {
+      if (!button.dataset.originalText && button.textContent !== t('processing')) {
         button.dataset.originalText = button.textContent;
       }
       button.disabled = busy;
       button.setAttribute('aria-busy', busy ? 'true' : 'false');
-      button.textContent = busy ? '處理中...' : (button.dataset.originalText || button.textContent);
+      button.textContent = busy ? t('processing') : (button.dataset.originalText || button.textContent);
     }
 
     function updateSummary(summary) {
       if (!summary) return;
+      latestSummary = summary;
       document.getElementById('summary-mode').textContent = summary.active_mode || '-';
       document.getElementById('summary-source').textContent = summary.source_type || '-';
       document.getElementById('summary-module').textContent = summary.module || '-';
@@ -75,7 +158,7 @@ const editor = document.getElementById('config-editor');
       document.getElementById('summary-snapshot-interval').textContent = summary.snapshot_interval_seconds == null ? '-' : `${summary.snapshot_interval_seconds}s`;
       if (summary.snapshot_modes) {
         const enabledModes = Object.entries(summary.snapshot_modes).filter(([, enabled]) => enabled).map(([mode]) => mode);
-        document.getElementById('summary-snapshot-modes').textContent = enabledModes.length ? enabledModes.join(', ') : '全部關閉';
+        document.getElementById('summary-snapshot-modes').textContent = enabledModes.length ? enabledModes.join(', ') : t('allClosed');
       }
     }
 
@@ -179,7 +262,8 @@ const editor = document.getElementById('config-editor');
     }
 
     function displayModeName(modeId, profile) {
-      return (profile && (profile.display_name_zh || profile.display_name)) || modeId;
+      if (!profile) return modeId;
+      return (lang === 'zh' ? (profile.display_name_zh || profile.display_name) : (profile.display_name || profile.display_name_zh)) || modeId;
     }
 
     function syncSnapshotControls() {
@@ -187,7 +271,7 @@ const editor = document.getElementById('config-editor');
       try {
         config = parseEditorConfig();
       } catch (error) {
-        modeSnapshotList.innerHTML = '<div class="state error">JSON 格式錯誤，無法讀取截圖設定。</div>';
+        modeSnapshotList.innerHTML = `<div class="state error">${t('snapshotJsonError')}</div>`;
         return;
       }
       const interval = Number(config.snapshot_interval_seconds ?? config.event_cooldown_seconds ?? 10);
@@ -207,7 +291,7 @@ const editor = document.getElementById('config-editor');
         modeSnapshotList.appendChild(row);
       });
       if (!modeSnapshotList.children.length) {
-        modeSnapshotList.innerHTML = '<div class="state">目前 JSON 沒有 modes 設定。</div>';
+        modeSnapshotList.innerHTML = `<div class="state">${t('noModes')}</div>`;
       }
     }
 
@@ -223,7 +307,7 @@ const editor = document.getElementById('config-editor');
       });
       writeEditorConfig(config);
       clearErrorMarker();
-      setValidation('', '截圖設定已寫入 JSON，請驗證後再線上套用。', '');
+      setValidation('', t('snapshotWritten'), '');
     }
 
     async function postJson(url, payload, options = {}) {
@@ -238,16 +322,16 @@ const editor = document.getElementById('config-editor');
           cache: 'no-store',
           signal: controller.signal
         });
-        const data = await response.json().catch(() => ({ok:false,error:'伺服器回應不是有效 JSON'}));
+        const data = await response.json().catch(() => ({ok:false,error:t('invalidJson')}));
         if (!response.ok || data.ok === false) {
-          const requestError = new Error(data.error || '請求失敗');
+          const requestError = new Error(data.error || t('requestFailed'));
           requestError.detail = data.error_detail || null;
           throw requestError;
         }
         return data;
       } catch (error) {
         if (error.name === 'AbortError') {
-          throw new Error('請求逾時，請確認 Flask API 是否仍在回應。');
+          throw new Error(t('requestTimeout'));
         }
         throw error;
       } finally {
@@ -652,13 +736,19 @@ ${selectedAbsolutePath}`)) return;
       try {
         writeSnapshotControlsToEditor();
       } catch (error) {
-        setValidation('error', error.message || '無法寫入截圖設定。', '');
+        setValidation('error', error.message || t('snapshotWriteFailed'), '');
       }
+    });
+    document.getElementById('lang-btn').addEventListener('click', () => {
+      lang = lang === 'zh' ? 'en' : 'zh';
+      localStorage.setItem('lang', lang);
+      applyLang();
     });
     fileRoot.addEventListener('change', () => loadFiles(''));
     fileUp.addEventListener('click', () => loadFiles(currentParent || ''));
     copySelected.addEventListener('click', () => copyText(selectedAbsolutePath));
 
+    applyLang();
     renderLineGutter();
     syncDownloadProvider();
     loadFiles('');

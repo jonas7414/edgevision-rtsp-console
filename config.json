@@ -4,7 +4,7 @@
     "type": "rtsp",
     "rtsp_url": "rtsp://192.168.7.161/ch01/1",
     "rtsp_latency": 100,
-    "video_path": "static/uploads/videos/worker-zone-detection.mp4",
+    "video_path": "static/uploads/videos/store-aisle-detection.mp4",
     "camera_id": 0,
     "camera_width": 1280,
     "camera_height": 720,
@@ -14,7 +14,7 @@
   },
   "enable_wayland_display": false,
   "enable_flask_stream": true,
-  "enable_event_db": true,
+  "enable_event_db": false,
   "db_path": "events.db",
   "enable_snapshot": true,
   "snapshot_dir": "static/snapshots",
@@ -249,5 +249,7 @@
     "max_attempts": 0,
     "initial_delay_seconds": 1.0,
     "max_delay_seconds": 10.0
-  }
+  },
+  "flask_debug": false,
+  "admin_api_token": ""
 }
